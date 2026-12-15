@@ -1,0 +1,46 @@
+package com.example.resilient_api.infrastructure.adapters.persistenceadapter;
+
+import com.example.resilient_api.domain.enums.TechnicalMessage;
+import com.example.resilient_api.domain.exceptions.BusinessException;
+import com.example.resilient_api.domain.model.Technology;
+import com.example.resilient_api.infrastructure.adapters.persistenceadapter.entity.TechnologyEntity;
+import com.example.resilient_api.infrastructure.adapters.persistenceadapter.mapper.TechnologyEntityMapper;
+import com.example.resilient_api.infrastructure.adapters.persistenceadapter.repository.TechnologyRepository;
+import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
+import org.springframework.dao.DuplicateKeyException;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TechnologyPersistenceAdapterTest {
+    private final TechnologyRepository repository = mock(TechnologyRepository.class);
+    private final TechnologyPersistenceAdapter adapter = new TechnologyPersistenceAdapter(repository,
+            Mappers.getMapper(TechnologyEntityMapper.class));
+
+    @Test
+    void returnsPersistedEntity() {
+        when(repository.save(any(TechnologyEntity.class)))
+                .thenReturn(Mono.just(new TechnologyEntity(1L, "Java", "Lenguaje")));
+        StepVerifier.create(adapter.save(new Technology(null, "Java", "Lenguaje")))
+                .expectNext(new Technology(1L, "Java", "Lenguaje"))
+                .verifyComplete();
+        verify(repository).save(new TechnologyEntity(null, "Java", "Lenguaje"));
+    }
+
+    @Test
+    void translatesDuplicateKey() {
+        DuplicateKeyException cause = new DuplicateKeyException("duplicate");
+        when(repository.save(any(TechnologyEntity.class))).thenReturn(Mono.error(cause));
+        StepVerifier.create(adapter.save(new Technology(null, "Java", "Lenguaje")))
+                .expectErrorSatisfies(ex -> {
+                    BusinessException businessException = assertInstanceOf(BusinessException.class, ex);
+                    assertEquals(TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS, businessException.getTechnicalMessage());
+                    assertSame(cause, businessException.getCause());
+                })
+                .verify();
+    }
+}

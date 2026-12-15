@@ -1,6 +1,6 @@
-package com.example.resilient_api.infrastructure.entrypoints;
+package com.example.resilient_api.infrastructure.entrypoints.router;
 
-import com.example.resilient_api.infrastructure.entrypoints.handler.UserHandlerImpl;
+import com.example.resilient_api.infrastructure.entrypoints.handler.TechnologyHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.function.server.RouterFunction;
@@ -10,9 +10,9 @@ import static org.springframework.web.reactive.function.server.RequestPredicates
 import static org.springframework.web.reactive.function.server.RouterFunctions.route;
 
 @Configuration
-public class RouterRest {
+public class TechnologyRouter {
     @Bean
-    public RouterFunction<ServerResponse> routerFunction(UserHandlerImpl userHandler) {
-        return route(POST("/user"), userHandler::createUser);
+    public RouterFunction<ServerResponse> technologyRoutes(TechnologyHandler handler) {
+        return route(POST("/tecnologias"), handler::register);
     }
 }

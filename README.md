@@ -1,0 +1,42 @@
+# Microservicio de tecnologias
+
+## Configuracion
+
+Se requiere Java 17, Docker Compose y MySQL 8.4. Copie `.env.example` a `.env`,
+defina contrasenas locales para `DB_PASSWORD` y `MYSQL_ROOT_PASSWORD`, y ejecute
+`docker compose up -d`. MySQL escucha en el puerto local `DB_PORT` (3307 por
+defecto), redirigido al puerto 3306 del contenedor. Espere a que el servicio
+este saludable con `docker compose ps`.
+
+Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD` en
+el entorno de la aplicacion antes de iniciarla con `gradlew.bat bootRun`
+(Windows) o `./gradlew bootRun`. Para ejecutarla fuera de Docker, use
+`DB_HOST=localhost` y el mismo `DB_PORT` de Compose. Compose lee `.env`
+automaticamente, pero la aplicacion no lo carga. `schema.sql` crea la tabla
+`technologies` si no existe; no modifica tablas existentes.
+
+Los valores de inicializacion de MySQL solo se aplican al crear el volumen por
+primera vez. Cambiar las variables despues no modifica las credenciales ni la
+base ya existentes. El volumen `mysql_data` conserva los datos al detener
+Compose; una base PostgreSQL anterior no se migra automaticamente.
+
+## Registrar tecnologia
+
+`POST /tecnologias` con `Content-Type: application/json`:
+
+```json
+{"nombre":"Java","descripcion":"Lenguaje de programacion"}
+```
+
+Devuelve HTTP 201 con `id`, `nombre` y `descripcion`. El nombre y la
+descripcion son obligatorios, no pueden contener solo espacios y tienen un
+maximo de 50 y 90 caracteres, respectivamente. El nombre es unico y se compara
+exactamente, incluyendo mayusculas y espacios. Un cuerpo invalido devuelve 400;
+un nombre duplicado devuelve 409.
+
+El proyecto no incluye autenticacion ni autorizacion: el endpoint no restringe
+el acceso a administradores.
+
+Los adaptadores HTTP y de persistencia utilizan mappers para convertir los DTO y
+las entidades al modelo de dominio y viceversa. Los puertos del dominio definen
+los contratos que implementan o utilizan esos adaptadores.

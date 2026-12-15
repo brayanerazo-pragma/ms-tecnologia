@@ -16,7 +16,13 @@ public enum TechnicalMessage {
     UNSUPPORTED_OPERATION("501", "Method not supported, please try again", ""),
     USER_CREATED("201", "User created successfully", ""),
     ADAPTER_RESPONSE_NOT_FOUND("404-0", "invalid email, please verify", ""),
-    USER_ALREADY_EXISTS("400","El usuario ya está registrado." ,"" );
+    USER_ALREADY_EXISTS("400","El usuario ya está registrado." ,"" ),
+    TECHNOLOGY_BODY_REQUIRED("400", "El cuerpo es obligatorio", ""),
+    TECHNOLOGY_NAME_REQUIRED("400", "El nombre es obligatorio", "nombre"),
+    TECHNOLOGY_NAME_TOO_LONG("400", "El nombre no puede superar 50 caracteres", "nombre"),
+    TECHNOLOGY_DESCRIPTION_REQUIRED("400", "La descripcion es obligatoria", "descripcion"),
+    TECHNOLOGY_DESCRIPTION_TOO_LONG("400", "La descripcion no puede superar 90 caracteres", "descripcion"),
+    TECHNOLOGY_ALREADY_EXISTS("409", "Ya existe una tecnologia con ese nombre", "nombre");
 
     private final String code;
     private final String message;

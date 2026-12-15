@@ -31,7 +31,7 @@ dependencies {
 	implementation 'io.github.resilience4j:resilience4j-retry'
 	implementation 'io.github.resilience4j:resilience4j-bulkhead'
 	implementation 'org.springframework.boot:spring-boot-starter-aop'
-	implementation 'org.postgresql:r2dbc-postgresql'
+	implementation 'io.asyncer:r2dbc-mysql'
 	implementation 'org.mapstruct:mapstruct:1.5.3.Final'
 	compileOnly 'org.projectlombok:lombok:1.18.24'
 	annotationProcessor 'org.mapstruct:mapstruct-processor:1.5.3.Final'
