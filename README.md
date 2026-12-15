@@ -79,6 +79,14 @@ acceder directamente al servicio puede enviar esa cabecera. Para usarlo como
 control de acceso confiable, un gateway autenticado debe sobrescribir la
 cabecera y restringir el acceso directo al microservicio.
 
+Las reglas se declaran como beans `RouteRoleRule` en `RouteAuthorizationConfig`,
+con metodo HTTP, patron de ruta, conjunto de roles permitidos y mensaje de rechazo.
+Para habilitar mas roles en una ruta, amplia su conjunto; para nuevas rutas,
+agrega otra regla sin modificar `RoleAuthorizationWebFilter`. La solicitud sigue
+enviando un solo rol y basta con que pertenezca al conjunto permitido.
+Si varias reglas coinciden, debe satisfacerlas todas. Las rutas sin regla
+continuan sin restriccion de rol, incluidas las de Swagger.
+
 El caso de uso normaliza el nombre y consulta si existe antes de guardarlo.
 MySQL conserva el indice unico y la comparacion sin distinguir mayusculas como
 respaldo para registros concurrentes; la consulta previa por si sola no evita

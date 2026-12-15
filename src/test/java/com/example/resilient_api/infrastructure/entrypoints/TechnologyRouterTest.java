@@ -1,6 +1,7 @@
 package com.example.resilient_api.infrastructure.entrypoints;
 
 import com.example.resilient_api.domain.enums.TechnicalMessage;
+import com.example.resilient_api.infrastructure.entrypoints.config.RouteAuthorizationConfig;
 import com.example.resilient_api.domain.exceptions.BusinessException;
 import com.example.resilient_api.domain.model.Technology;
 import com.example.resilient_api.domain.spi.TechnologyPersistencePort;
@@ -8,7 +9,7 @@ import com.example.resilient_api.domain.usecase.TechnologyUseCase;
 import com.example.resilient_api.infrastructure.entrypoints.handler.TechnologyHandler;
 import com.example.resilient_api.infrastructure.entrypoints.mapper.TechnologyMapper;
 import com.example.resilient_api.infrastructure.entrypoints.router.TechnologyRouter;
-import com.example.resilient_api.infrastructure.entrypoints.filter.AdminRoleWebFilter;
+import com.example.resilient_api.infrastructure.entrypoints.filter.RoleAuthorizationWebFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -24,7 +25,8 @@ class TechnologyRouterTest {
     private final WebTestClient client = WebTestClient.bindToRouterFunction(
             new TechnologyRouter().technologyRoutes(new TechnologyHandler(new TechnologyUseCase(persistence),
                     Mappers.getMapper(TechnologyMapper.class))))
-            .webFilter(new AdminRoleWebFilter(new ObjectMapper()))
+            .webFilter(new RoleAuthorizationWebFilter(new ObjectMapper(),
+                    java.util.List.of(new RouteAuthorizationConfig().technologyRegistrationRule())))
             .build();
 
     @Test
