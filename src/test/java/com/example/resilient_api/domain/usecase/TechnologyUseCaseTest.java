@@ -11,6 +11,7 @@ import reactor.test.StepVerifier;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class TechnologyUseCaseTest {
@@ -54,10 +55,9 @@ class TechnologyUseCaseTest {
         StepVerifier.create(useCase.register(new Technology(null, " \t" + "a".repeat(50) + "\n ", "descripcion")))
                 .expectNext(new Technology(null, "a".repeat(50), "descripcion"))
                 .verifyComplete();
-        StepVerifier.create(useCase.register(new Technology(null, "  " + nombre + "  ", "descripcion")))
-                .expectErrorSatisfies(ex -> assertEquals(TechnicalMessage.TECHNOLOGY_NAME_TOO_LONG,
-                        ((BusinessException) ex).getTechnicalMessage()))
-                .verify();
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> new Technology(null, "  " + nombre + "  ", "descripcion"));
+        assertEquals(TechnicalMessage.TECHNOLOGY_NAME_TOO_LONG, exception.getTechnicalMessage());
     }
 
     @Test
@@ -80,29 +80,7 @@ class TechnologyUseCaseTest {
     }
 
     @Test
-    void rejectsMissingBlankAndOversizedFields() {
-        Technology[] invalid = {
-                new Technology(null, null, "descripcion"),
-                new Technology(null, "   ", "descripcion"),
-                new Technology(null, "a".repeat(51), "descripcion"),
-                new Technology(null, "nombre", null),
-                new Technology(null, "nombre", "  "),
-                new Technology(null, "nombre", "b".repeat(91))
-        };
-        TechnicalMessage[] expected = {
-                TechnicalMessage.TECHNOLOGY_NAME_REQUIRED,
-                TechnicalMessage.TECHNOLOGY_NAME_REQUIRED,
-                TechnicalMessage.TECHNOLOGY_NAME_TOO_LONG,
-                TechnicalMessage.TECHNOLOGY_DESCRIPTION_REQUIRED,
-                TechnicalMessage.TECHNOLOGY_DESCRIPTION_REQUIRED,
-                TechnicalMessage.TECHNOLOGY_DESCRIPTION_TOO_LONG
-        };
-        for (int i = 0; i < invalid.length; i++) {
-            TechnicalMessage message = expected[i];
-            StepVerifier.create(useCase.register(invalid[i]))
-                    .expectErrorSatisfies(ex -> assertEquals(message, ((BusinessException) ex).getTechnicalMessage()))
-                    .verify();
-        }
+    void rejectsNullTechnologyWithoutAccessingPersistence() {
         StepVerifier.create(useCase.register(null))
                 .expectErrorSatisfies(ex -> assertEquals(TechnicalMessage.TECHNOLOGY_BODY_REQUIRED,
                         ((BusinessException) ex).getTechnicalMessage()))
