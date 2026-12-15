@@ -79,7 +79,9 @@ public class TechnologyOpenApiConfig {
                         .addApiResponse("403", errorResponse("Cabecera de rol ausente, invalida o multiple",
                                 "Se requiere el rol ADMIN para registrar tecnologias"))
                         .addApiResponse("409", errorResponse("Nombre duplicado",
-                                "Ya existe una tecnologia con ese nombre")));
+                                "Ya existe una tecnologia con ese nombre"))
+                        .addApiResponse("500", errorResponse("Error interno",
+                                "Something went wrong, please try again")));
     }
 
     private ApiResponse errorResponse(String description, String message) {
