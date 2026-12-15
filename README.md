@@ -87,3 +87,12 @@ duplicados simultaneos.
 Los adaptadores HTTP y de persistencia utilizan mappers para convertir los DTO y
 las entidades al modelo de dominio y viceversa. Los puertos del dominio definen
 los contratos que implementan o utilizan esos adaptadores.
+
+## Swagger / OpenAPI
+
+Con la aplicacion iniciada, abre `/swagger-ui.html` en el mismo host y puerto
+del microservicio. El contrato JSON esta disponible en `/v3/api-docs`.
+La documentacion incluye los DTO, las restricciones de los campos, la cabecera
+obligatoria `X-Role: ADMIN` y las respuestas 201, 400, 403 y 409.
+En Swagger UI usa **Try it out** y conserva `ADMIN` en el parametro `X-Role`.
+Las rutas de documentacion no requieren esa cabecera.
