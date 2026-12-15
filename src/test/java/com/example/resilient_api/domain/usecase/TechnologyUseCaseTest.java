@@ -27,6 +27,7 @@ class TechnologyUseCaseTest {
     void acceptsMaximumLengthsAndIgnoresSuppliedId() {
         String nombre = "a".repeat(50);
         String descripcion = "b".repeat(90);
+        when(persistence.existsByName(nombre)).thenReturn(Mono.just(false));
         when(persistence.save(new Technology(null, nombre, descripcion)))
                 .thenReturn(Mono.just(new Technology(1L, nombre, descripcion)));
 
@@ -38,10 +39,44 @@ class TechnologyUseCaseTest {
     @Test
     void countsUnicodeCodePoints() {
         String nombre = "😀".repeat(50);
+        when(persistence.existsByName(nombre)).thenReturn(Mono.just(false));
         when(persistence.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
         StepVerifier.create(useCase.register(new Technology(null, nombre, "descripcion")))
                 .expectNext(new Technology(null, nombre, "descripcion"))
                 .verifyComplete();
+    }
+
+    @Test
+    void trimsNameBeforeValidatingLengthAndSaving() {
+        when(persistence.existsByName("a".repeat(50))).thenReturn(Mono.just(false));
+        String nombre = "a".repeat(50) + " b";
+        when(persistence.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        StepVerifier.create(useCase.register(new Technology(null, " \t" + "a".repeat(50) + "\n ", "descripcion")))
+                .expectNext(new Technology(null, "a".repeat(50), "descripcion"))
+                .verifyComplete();
+        StepVerifier.create(useCase.register(new Technology(null, "  " + nombre + "  ", "descripcion")))
+                .expectErrorSatisfies(ex -> assertEquals(TechnicalMessage.TECHNOLOGY_NAME_TOO_LONG,
+                        ((BusinessException) ex).getTechnicalMessage()))
+                .verify();
+    }
+
+    @Test
+    void preservesInteriorSpacesAndCapitalization() {
+        when(persistence.existsByName("Java  Script")).thenReturn(Mono.just(false));
+        when(persistence.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        StepVerifier.create(useCase.register(new Technology(null, "  Java  Script  ", "descripcion")))
+                .expectNext(new Technology(null, "Java  Script", "descripcion"))
+                .verifyComplete();
+    }
+
+    @Test
+    void rejectsExistingNameWithoutSaving() {
+        when(persistence.existsByName("JAVA")).thenReturn(Mono.just(true));
+        StepVerifier.create(useCase.register(new Technology(null, " JAVA ", "descripcion")))
+                .expectErrorSatisfies(ex -> assertEquals(TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS,
+                        ((BusinessException) ex).getTechnicalMessage()))
+                .verify();
+        verify(persistence, never()).save(any());
     }
 
     @Test

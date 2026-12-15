@@ -26,6 +26,7 @@ class TechnologyRouterTest {
 
     @Test
     void createsTechnology() {
+        when(persistence.existsByName("Java")).thenReturn(Mono.just(false));
         when(persistence.save(any())).thenReturn(Mono.just(new Technology(1L, "Java", "Lenguaje")));
         client.post().uri("/tecnologias").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"nombre\":\"Java\",\"descripcion\":\"Lenguaje\"}")
@@ -51,6 +52,7 @@ class TechnologyRouterTest {
 
     @Test
     void rejectsDuplicateName() {
+        when(persistence.existsByName("Java")).thenReturn(Mono.just(false));
         when(persistence.save(any())).thenReturn(Mono.error(new BusinessException(
                 new RuntimeException("duplicate"), TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS)));
         client.post().uri("/tecnologias").contentType(MediaType.APPLICATION_JSON)

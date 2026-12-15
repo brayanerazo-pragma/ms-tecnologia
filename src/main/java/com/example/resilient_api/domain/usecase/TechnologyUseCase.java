@@ -23,7 +23,8 @@ public class TechnologyUseCase implements TechnologyServicePort {
             if (technology.nombre() == null || technology.nombre().isBlank()) {
                 return Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_NAME_REQUIRED));
             }
-            if (technology.nombre().codePointCount(0, technology.nombre().length()) > 50) {
+            String nombre = technology.nombre().strip();
+            if (nombre.codePointCount(0, nombre.length()) > 50) {
                 return Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_NAME_TOO_LONG));
             }
             if (technology.descripcion() == null || technology.descripcion().isBlank()) {
@@ -32,7 +33,10 @@ public class TechnologyUseCase implements TechnologyServicePort {
             if (technology.descripcion().codePointCount(0, technology.descripcion().length()) > 90) {
                 return Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_DESCRIPTION_TOO_LONG));
             }
-            return persistence.save(new Technology(null, technology.nombre(), technology.descripcion()));
+            return persistence.existsByName(nombre)
+                    .flatMap(exists -> exists
+                            ? Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS))
+                            : persistence.save(new Technology(null, nombre, technology.descripcion())));
         });
     }
 }

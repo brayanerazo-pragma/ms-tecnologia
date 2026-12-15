@@ -51,9 +51,23 @@ Compose; una base PostgreSQL anterior no se migra automaticamente.
 
 Devuelve HTTP 201 con `id`, `nombre` y `descripcion`. El nombre y la
 descripcion son obligatorios, no pueden contener solo espacios y tienen un
-maximo de 50 y 90 caracteres, respectivamente. El nombre es unico y se compara
-exactamente, incluyendo mayusculas y espacios. Un cuerpo invalido devuelve 400;
-un nombre duplicado devuelve 409.
+maximo de 50 y 90 caracteres, respectivamente. Antes de validar y guardar el
+nombre se eliminan sus espacios iniciales y finales; los espacios interiores se
+conservan. La unicidad no distingue mayusculas de minusculas y si distingue
+acentos. Un cuerpo invalido devuelve 400; un nombre duplicado devuelve 409.
+
+En una base existente, `CREATE TABLE IF NOT EXISTS` no cambia la colacion.
+Antes de aplicar la nueva regla, revisa y resuelve manualmente posibles
+duplicados con `SELECT TRIM(nombre) COLLATE utf8mb4_0900_as_ci, COUNT(*)
+FROM technologies GROUP BY TRIM(nombre) COLLATE utf8mb4_0900_as_ci
+HAVING COUNT(*) > 1;`. Haz una copia de seguridad y aplica el script
+`migrations\001-nombre-unico.sql` una sola vez. La operacion falla si existen
+duplicados al normalizar los nombres; no elimina ni combina registros.
+
+El caso de uso normaliza el nombre y consulta si existe antes de guardarlo.
+MySQL conserva el indice unico y la comparacion sin distinguir mayusculas como
+respaldo para registros concurrentes; la consulta previa por si sola no evita
+duplicados simultaneos.
 
 El proyecto no incluye autenticacion ni autorizacion: el endpoint no restringe
 el acceso a administradores.

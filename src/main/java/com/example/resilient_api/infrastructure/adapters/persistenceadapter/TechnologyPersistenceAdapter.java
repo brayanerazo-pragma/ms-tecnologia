@@ -21,6 +21,11 @@ public class TechnologyPersistenceAdapter implements TechnologyPersistencePort {
     }
 
     @Override
+    public Mono<Boolean> existsByName(String nombre) {
+        return repository.existsByNombre(nombre);
+    }
+
+    @Override
     public Mono<Technology> save(Technology technology) {
         return repository.save(mapper.toNewEntity(technology))
                 .map(mapper::toDomain)

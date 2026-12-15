@@ -22,6 +22,12 @@ class TechnologyPersistenceAdapterTest {
             Mappers.getMapper(TechnologyEntityMapper.class));
 
     @Test
+    void delegatesNameExistenceCheck() {
+        when(repository.existsByNombre("JAVA")).thenReturn(Mono.just(true));
+        StepVerifier.create(adapter.existsByName("JAVA")).expectNext(true).verifyComplete();
+    }
+
+    @Test
     void returnsPersistedEntity() {
         when(repository.save(any(TechnologyEntity.class)))
                 .thenReturn(Mono.just(new TechnologyEntity(1L, "Java", "Lenguaje")));
