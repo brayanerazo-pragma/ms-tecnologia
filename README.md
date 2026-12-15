@@ -1,0 +1,126 @@
+# Microservicio de tecnologias
+
+## Configuracion
+
+Se requiere Java 17, Docker Compose y MySQL 8.4. Copie `.env.example` a `.env`,
+defina contrasenas locales para `DB_PASSWORD` y `MYSQL_ROOT_PASSWORD`, y ejecute
+`docker compose up -d`. MySQL escucha en el puerto local `DB_PORT` (3307 por
+defecto), redirigido al puerto 3306 del contenedor. Espere a que el servicio
+este saludable con `docker compose ps`.
+
+Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD` en
+el entorno de la aplicacion antes de iniciarla con `gradlew.bat bootRun`
+(Windows) o `./gradlew bootRun`. Para ejecutarla fuera de Docker, use
+`DB_HOST=localhost` y el mismo `DB_PORT` de Compose. Compose lee `.env`
+automaticamente, pero la aplicacion no lo carga.
+
+## Ambientes
+
+Selecciona el perfil con la variable de entorno `SPRING_PROFILES_ACTIVE`:
+
+| Perfil | Inicializacion de `schema.sql` |
+| --- | --- |
+| `local` | Activada |
+| `dev` | Activada |
+| `staging` | Desactivada |
+| `prod` | Desactivada |
+
+Sin perfil activo, o con un perfil distinto, la inicializacion esta desactivada.
+Configura las variables `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y
+`DB_PASSWORD` por separado para cada ambiente; no incluyas credenciales reales
+en archivos versionados. En PowerShell, por ejemplo, activa el perfil local con
+`$env:SPRING_PROFILES_ACTIVE = "local"` antes de ejecutar la aplicacion.
+
+Cuando esta activado, `schema.sql` crea la tabla `technologies` si no existe;
+no modifica tablas existentes. En staging y prod el esquema debe estar
+preparado previamente mediante el proceso de despliegue. El proyecto aun no
+incluye una herramienta de migraciones.
+
+Los valores de inicializacion de MySQL solo se aplican al crear el volumen por
+primera vez. Cambiar las variables despues no modifica las credenciales ni la
+base ya existentes. El volumen `mysql_data` conserva los datos al detener
+Compose; una base PostgreSQL anterior no se migra automaticamente.
+
+## Registrar tecnologia
+
+`POST /tecnologias` con `Content-Type: application/json` y `X-Role: ADMIN`:
+
+```json
+{"nombre":"Java","descripcion":"Lenguaje de programacion"}
+```
+
+Devuelve HTTP 201 con `id`, `nombre` y `descripcion`. El nombre y la
+descripcion son obligatorios, no pueden contener solo espacios y tienen un
+maximo de 50 y 90 caracteres, respectivamente. Antes de validar y guardar el
+nombre se eliminan sus espacios iniciales y finales; los espacios interiores se
+conservan. La unicidad no distingue mayusculas de minusculas y si distingue
+acentos. Un cuerpo invalido devuelve 400; un nombre duplicado devuelve 409.
+
+En una base existente, `CREATE TABLE IF NOT EXISTS` no cambia la colacion.
+Antes de aplicar la nueva regla, revisa y resuelve manualmente posibles
+duplicados con `SELECT TRIM(nombre) COLLATE utf8mb4_0900_as_ci, COUNT(*)
+FROM technologies GROUP BY TRIM(nombre) COLLATE utf8mb4_0900_as_ci
+HAVING COUNT(*) > 1;`. Haz una copia de seguridad y aplica el script
+`migrations\001-nombre-unico.sql` una sola vez. La operacion falla si existen
+duplicados al normalizar los nombres; no elimina ni combina registros.
+
+La prueba concurrente con MySQL real esta desactivada por defecto. Para
+ejecutarla, prepara una base de datos aislada y configura las variables
+`TECHNOLOGY_TEST_DB_URL` (URL R2DBC), `TECHNOLOGY_TEST_DB_USERNAME` y
+`TECHNOLOGY_TEST_DB_PASSWORD`. Despues ejecuta:
+`$env:TECHNOLOGY_MYSQL_INTEGRATION_TEST = "true"; .\gradlew.bat test --tests "*TechnologyConcurrencyIntegrationTest" --rerun-tasks`.
+La prueba crea la tabla si no existe e inserta datos de prueba; no uses una
+base compartida o con datos importantes.
+
+El filtro WebFlux exige una unica cabecera `X-Role` con el valor exacto `ADMIN`
+para registrar tecnologias. Si falta o es invalida devuelve HTTP 403. No afecta
+otras rutas o metodos. Esto no autentica al usuario: cualquier cliente que pueda
+acceder directamente al servicio puede enviar esa cabecera. Para usarlo como
+control de acceso confiable, un gateway autenticado debe sobrescribir la
+cabecera y restringir el acceso directo al microservicio.
+
+Las reglas se declaran como beans `RouteRoleRule` en `RouteAuthorizationConfig`,
+con metodo HTTP, patron de ruta, conjunto de roles permitidos y mensaje de rechazo.
+Para habilitar mas roles en una ruta, amplia su conjunto; para nuevas rutas,
+agrega otra regla sin modificar `RoleAuthorizationWebFilter`. La solicitud sigue
+enviando un solo rol y basta con que pertenezca al conjunto permitido.
+Si varias reglas coinciden, debe satisfacerlas todas. Las rutas sin regla
+continuan sin restriccion de rol, incluidas las de Swagger.
+
+El modelo valida sus campos y normaliza el nombre al construirse; el caso de uso
+consulta si existe antes de guardarlo.
+MySQL conserva el indice unico y la comparacion sin distinguir mayusculas como
+respaldo para registros concurrentes; la consulta previa por si sola no evita
+duplicados simultaneos.
+
+Los adaptadores HTTP y de persistencia utilizan mappers para convertir los DTO y
+las entidades al modelo de dominio y viceversa. Los puertos del dominio definen
+los contratos que implementan o utilizan esos adaptadores.
+
+Un manejador global WebFlux devuelve los errores HTTP con un campo `message`.
+Los errores internos responden con HTTP 500 y un mensaje generico, sin exponer
+detalles de infraestructura. `ErrorResponseTranslator` centraliza la traduccion:
+los errores de negocio usan HTTP 400 salvo los estados especificos declarados en
+su mapa, como HTTP 409 para nombres duplicados. El manejador tiene prioridad sobre
+el manejador de estados de WebFlux para conservar el cuerpo JSON.
+
+## Swagger / OpenAPI
+
+Con la aplicacion iniciada, abre `/swagger-ui.html` en el mismo host y puerto
+del microservicio. El contrato JSON esta disponible en `/v3/api-docs`.
+La documentacion incluye los DTO, las restricciones de los campos, la cabecera
+obligatoria `X-Role: ADMIN` y las respuestas 201, 400, 403 y 409.
+En Swagger UI usa **Try it out** y conserva `ADMIN` en el parametro `X-Role`.
+Las rutas de documentacion no requieren esa cabecera.
+Las configuraciones HTTP se ubican en `infrastructure.entrypoints.config`.
+El contrato de las operaciones se configura en `TechnologyOpenApiConfig`;
+`TechnologyRouter` contiene solamente el enrutamiento.
+
+## Cobertura de pruebas
+
+Ejecuta `.\gradlew.bat test` (o `./gradlew test`) para correr las pruebas y
+generar los reportes JaCoCo en `build\reports\jacoco\test\html\index.html`
+y `build\reports\jacoco\test\jacocoTestReport.xml`. Tambien puedes ejecutar
+`.\gradlew.bat jacocoTestReport` para ejecutar las pruebas y generar el reporte.
+Si se filtran pruebas con `--tests`, el reporte solo cubre las pruebas ejecutadas.
+No se ha configurado un umbral minimo de cobertura.
