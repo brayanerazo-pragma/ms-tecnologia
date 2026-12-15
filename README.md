@@ -96,3 +96,6 @@ La documentacion incluye los DTO, las restricciones de los campos, la cabecera
 obligatoria `X-Role: ADMIN` y las respuestas 201, 400, 403 y 409.
 En Swagger UI usa **Try it out** y conserva `ADMIN` en el parametro `X-Role`.
 Las rutas de documentacion no requieren esa cabecera.
+Las configuraciones HTTP se ubican en `infrastructure.entrypoints.config`.
+El contrato de las operaciones se configura en `TechnologyOpenApiConfig`;
+`TechnologyRouter` contiene solamente el enrutamiento.
