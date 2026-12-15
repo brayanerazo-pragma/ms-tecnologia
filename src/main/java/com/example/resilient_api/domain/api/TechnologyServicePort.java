@@ -5,4 +5,5 @@ import reactor.core.publisher.Mono;
 
 public interface TechnologyServicePort {
     Mono<Technology> register(Technology technology);
+    Mono<Technology> findById(Long id);
 }

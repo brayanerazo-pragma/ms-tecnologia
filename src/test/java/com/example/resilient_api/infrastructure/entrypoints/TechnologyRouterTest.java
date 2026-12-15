@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -84,5 +85,47 @@ class TechnologyRouterTest {
     @Test
     void leavesOtherRequestsUnchanged() {
         client.get().uri("/actuator/health").exchange().expectStatus().isNotFound();
+    }
+
+    @Test
+    void getsExistingTechnologyById() {
+        when(persistence.findById(1L))
+                .thenReturn(Mono.just(new Technology(1L, "Java", "Lenguaje")));
+
+        client.get().uri("/tecnologias/1").exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.id").isEqualTo(1)
+                .jsonPath("$.nombre").isEqualTo("Java")
+                .jsonPath("$.descripcion").isEqualTo("Lenguaje");
+    }
+
+    @Test
+    void rejectsInvalidIdsBeforePersistence() {
+        for (String id : new String[]{"abc", "0", "-1", "9223372036854775808"}) {
+            client.get().uri("/tecnologias/{id}", id).exchange().expectStatus().isBadRequest()
+                    .expectBody().jsonPath("$.message")
+                    .isEqualTo(TechnicalMessage.INVALID_TECHNOLOGY_ID.getMessage());
+        }
+        verify(persistence, never()).findById(any());
+    }
+
+    @Test
+    void doesNotTreatPersistenceNumberFormatErrorsAsInvalidIds() {
+        when(persistence.findById(2L)).thenReturn(Mono.error(new NumberFormatException("internal")));
+
+        client.get().uri("/tecnologias/2").exchange().expectStatus().is5xxServerError()
+                .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.INTERNAL_ERROR.getMessage());
+    }
+
+    @Test
+    void returnsNotFoundAndHidesInternalErrors() {
+        when(persistence.findById(99L)).thenReturn(Mono.empty());
+        client.get().uri("/tecnologias/99").exchange().expectStatus().isNotFound()
+                .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.TECHNOLOGY_NOT_FOUND.getMessage());
+
+        reset(persistence);
+        when(persistence.findById(2L)).thenReturn(Mono.error(new RuntimeException("database password")));
+        client.get().uri("/tecnologias/2").exchange().expectStatus().is5xxServerError()
+                .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.INTERNAL_ERROR.getMessage())
+                .jsonPath("$").value(body -> assertFalse(body.toString().contains("database password")));
     }
 }

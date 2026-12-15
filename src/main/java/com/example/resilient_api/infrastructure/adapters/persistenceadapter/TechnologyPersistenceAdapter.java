@@ -32,4 +32,9 @@ public class TechnologyPersistenceAdapter implements TechnologyPersistencePort {
                 .onErrorMap(DuplicateKeyException.class,
                         ex -> new BusinessException(ex, TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS));
     }
+
+    @Override
+    public Mono<Technology> findById(Long id) {
+        return repository.findById(id).map(mapper::toDomain);
+    }
 }
