@@ -7,5 +7,5 @@ spring:
     password: ${DB_PASSWORD}
   sql:
     init:
-      mode: always
+      mode: never
       schema-locations: classpath:schema.sql

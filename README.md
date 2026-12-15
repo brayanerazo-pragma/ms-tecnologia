@@ -12,8 +12,29 @@ Configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD` en
 el entorno de la aplicacion antes de iniciarla con `gradlew.bat bootRun`
 (Windows) o `./gradlew bootRun`. Para ejecutarla fuera de Docker, use
 `DB_HOST=localhost` y el mismo `DB_PORT` de Compose. Compose lee `.env`
-automaticamente, pero la aplicacion no lo carga. `schema.sql` crea la tabla
-`technologies` si no existe; no modifica tablas existentes.
+automaticamente, pero la aplicacion no lo carga.
+
+## Ambientes
+
+Selecciona el perfil con la variable de entorno `SPRING_PROFILES_ACTIVE`:
+
+| Perfil | Inicializacion de `schema.sql` |
+| --- | --- |
+| `local` | Activada |
+| `dev` | Activada |
+| `staging` | Desactivada |
+| `prod` | Desactivada |
+
+Sin perfil activo, o con un perfil distinto, la inicializacion esta desactivada.
+Configura las variables `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y
+`DB_PASSWORD` por separado para cada ambiente; no incluyas credenciales reales
+en archivos versionados. En PowerShell, por ejemplo, activa el perfil local con
+`$env:SPRING_PROFILES_ACTIVE = "local"` antes de ejecutar la aplicacion.
+
+Cuando esta activado, `schema.sql` crea la tabla `technologies` si no existe;
+no modifica tablas existentes. En staging y prod el esquema debe estar
+preparado previamente mediante el proceso de despliegue. El proyecto aun no
+incluye una herramienta de migraciones.
 
 Los valores de inicializacion de MySQL solo se aplican al crear el volumen por
 primera vez. Cambiar las variables despues no modifica las credenciales ni la
