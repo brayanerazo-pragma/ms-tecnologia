@@ -87,7 +87,8 @@ enviando un solo rol y basta con que pertenezca al conjunto permitido.
 Si varias reglas coinciden, debe satisfacerlas todas. Las rutas sin regla
 continuan sin restriccion de rol, incluidas las de Swagger.
 
-El caso de uso normaliza el nombre y consulta si existe antes de guardarlo.
+El modelo valida sus campos y normaliza el nombre al construirse; el caso de uso
+consulta si existe antes de guardarlo.
 MySQL conserva el indice unico y la comparacion sin distinguir mayusculas como
 respaldo para registros concurrentes; la consulta previa por si sola no evita
 duplicados simultaneos.
@@ -96,14 +97,37 @@ Los adaptadores HTTP y de persistencia utilizan mappers para convertir los DTO y
 las entidades al modelo de dominio y viceversa. Los puertos del dominio definen
 los contratos que implementan o utilizan esos adaptadores.
 
+Un manejador global WebFlux devuelve los errores HTTP con un campo `message`.
+Los errores internos responden con HTTP 500 y un mensaje generico, sin exponer
+detalles de infraestructura. `ErrorResponseTranslator` centraliza la traduccion:
+los errores de negocio usan HTTP 400 salvo los estados especificos declarados en
+su mapa, como HTTP 409 para nombres duplicados. El manejador tiene prioridad sobre
+el manejador de estados de WebFlux para conservar el cuerpo JSON.
+
+## Consultar tecnologia
+
+`GET /tecnologias/{id}` consulta un identificador entero positivo y devuelve
+HTTP 200 con `id`, `nombre` y `descripcion`. Si el ID no es valido devuelve
+400, y si no existe devuelve 404. La consulta actualmente no exige rol ni
+autenticacion; el acceso interno y su proteccion estan pendientes de acuerdo.
+
 ## Swagger / OpenAPI
 
 Con la aplicacion iniciada, abre `/swagger-ui.html` en el mismo host y puerto
 del microservicio. El contrato JSON esta disponible en `/v3/api-docs`.
 La documentacion incluye los DTO, las restricciones de los campos, la cabecera
-obligatoria `X-Role: ADMIN` y las respuestas 201, 400, 403 y 409.
+obligatoria `X-Role: ADMIN` para el registro y las respuestas de ambas operaciones.
 En Swagger UI usa **Try it out** y conserva `ADMIN` en el parametro `X-Role`.
 Las rutas de documentacion no requieren esa cabecera.
 Las configuraciones HTTP se ubican en `infrastructure.entrypoints.config`.
 El contrato de las operaciones se configura en `TechnologyOpenApiConfig`;
 `TechnologyRouter` contiene solamente el enrutamiento.
+
+## Cobertura de pruebas
+
+Ejecuta `.\gradlew.bat test` (o `./gradlew test`) para correr las pruebas y
+generar los reportes JaCoCo en `build\reports\jacoco\test\html\index.html`
+y `build\reports\jacoco\test\jacocoTestReport.xml`. Tambien puedes ejecutar
+`.\gradlew.bat jacocoTestReport` para ejecutar las pruebas y generar el reporte.
+Si se filtran pruebas con `--tests`, el reporte solo cubre las pruebas ejecutadas.
+No se ha configurado un umbral minimo de cobertura.

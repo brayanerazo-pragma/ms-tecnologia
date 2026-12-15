@@ -2,6 +2,7 @@ package com.example.resilient_api.infrastructure.adapters.persistenceadapter;
 
 import com.example.resilient_api.domain.enums.TechnicalMessage;
 import com.example.resilient_api.domain.exceptions.BusinessException;
+import com.example.resilient_api.domain.exceptions.TechnicalException;
 import com.example.resilient_api.domain.model.Technology;
 import com.example.resilient_api.domain.spi.TechnologyPersistencePort;
 import com.example.resilient_api.infrastructure.adapters.persistenceadapter.mapper.TechnologyEntityMapper;
@@ -29,12 +30,17 @@ public class TechnologyPersistenceAdapter implements TechnologyPersistencePort {
     public Mono<Technology> save(Technology technology) {
         return repository.save(mapper.toNewEntity(technology))
                 .map(mapper::toDomain)
+                .onErrorMap(BusinessException.class,
+                        ex -> new TechnicalException(ex, TechnicalMessage.INTERNAL_ERROR_IN_ADAPTERS))
                 .onErrorMap(DuplicateKeyException.class,
                         ex -> new BusinessException(ex, TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS));
     }
 
     @Override
     public Mono<Technology> findById(Long id) {
-        return repository.findById(id).map(mapper::toDomain);
+        return repository.findById(id)
+                .map(mapper::toDomain)
+                .onErrorMap(BusinessException.class,
+                        ex -> new TechnicalException(ex, TechnicalMessage.INTERNAL_ERROR_IN_ADAPTERS));
     }
 }

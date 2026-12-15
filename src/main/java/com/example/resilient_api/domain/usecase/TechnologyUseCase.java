@@ -20,23 +20,11 @@ public class TechnologyUseCase implements TechnologyServicePort {
             if (technology == null) {
                 return Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_BODY_REQUIRED));
             }
-            if (technology.nombre() == null || technology.nombre().isBlank()) {
-                return Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_NAME_REQUIRED));
-            }
-            String nombre = technology.nombre().strip();
-            if (nombre.codePointCount(0, nombre.length()) > 50) {
-                return Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_NAME_TOO_LONG));
-            }
-            if (technology.descripcion() == null || technology.descripcion().isBlank()) {
-                return Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_DESCRIPTION_REQUIRED));
-            }
-            if (technology.descripcion().codePointCount(0, technology.descripcion().length()) > 90) {
-                return Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_DESCRIPTION_TOO_LONG));
-            }
-            return persistence.existsByName(nombre)
-                    .flatMap(exists -> exists
+            Technology newTechnology = technology.forRegistration();
+            return persistence.existsByName(newTechnology.nombre())
+                    .flatMap(exists -> Boolean.TRUE.equals(exists)
                             ? Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS))
-                            : persistence.save(new Technology(null, nombre, technology.descripcion())));
+                            : persistence.save(newTechnology));
         });
     }
 
