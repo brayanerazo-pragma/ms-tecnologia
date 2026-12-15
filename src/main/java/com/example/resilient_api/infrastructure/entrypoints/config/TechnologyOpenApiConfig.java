@@ -34,7 +34,29 @@ public class TechnologyOpenApiConfig {
             converters.read(TechnologyRequest.class).forEach(openApi.getComponents()::addSchemas);
             converters.read(TechnologyResponse.class).forEach(openApi.getComponents()::addSchemas);
             openApi.path("/tecnologias", new PathItem().post(registerOperation()));
+            openApi.path("/tecnologias/{id}",
+                    new PathItem().get(findByIdOperation()));
         };
+    }
+
+    private Operation findByIdOperation() {
+        return new Operation()
+                .operationId("obtenerTecnologiaPorId")
+                .tags(List.of("Tecnologias"))
+                .summary("Obtener una tecnologia por ID")
+                .addParametersItem(new Parameter().name("id").in("path").required(true)
+                        .description("Identificador numerico positivo")
+                        .schema(new io.swagger.v3.oas.models.media.IntegerSchema()
+                                .format("int64").minimum(java.math.BigDecimal.ONE)))
+                .responses(new ApiResponses()
+                        .addApiResponse("200", new ApiResponse().description("Tecnologia existente")
+                                .content(json(new Schema<>().$ref("#/components/schemas/TechnologyResponse"))))
+                        .addApiResponse("400", errorResponse("ID invalido",
+                                "El id debe ser un numero entero positivo"))
+                        .addApiResponse("404", errorResponse("Tecnologia inexistente",
+                                "Tecnologia no encontrada"))
+                        .addApiResponse("500", errorResponse("Error interno",
+                                "Something went wrong, please try again")));
     }
 
     private Operation registerOperation() {

@@ -104,12 +104,19 @@ los errores de negocio usan HTTP 400 salvo los estados especificos declarados en
 su mapa, como HTTP 409 para nombres duplicados. El manejador tiene prioridad sobre
 el manejador de estados de WebFlux para conservar el cuerpo JSON.
 
+## Consultar tecnologia
+
+`GET /tecnologias/{id}` consulta un identificador entero positivo y devuelve
+HTTP 200 con `id`, `nombre` y `descripcion`. Si el ID no es valido devuelve
+400, y si no existe devuelve 404. La consulta actualmente no exige rol ni
+autenticacion; el acceso interno y su proteccion estan pendientes de acuerdo.
+
 ## Swagger / OpenAPI
 
 Con la aplicacion iniciada, abre `/swagger-ui.html` en el mismo host y puerto
 del microservicio. El contrato JSON esta disponible en `/v3/api-docs`.
 La documentacion incluye los DTO, las restricciones de los campos, la cabecera
-obligatoria `X-Role: ADMIN` y las respuestas 201, 400, 403 y 409.
+obligatoria `X-Role: ADMIN` para el registro y las respuestas de ambas operaciones.
 En Swagger UI usa **Try it out** y conserva `ADMIN` en el parametro `X-Role`.
 Las rutas de documentacion no requieren esa cabecera.
 Las configuraciones HTTP se ubican en `infrastructure.entrypoints.config`.

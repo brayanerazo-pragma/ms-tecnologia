@@ -27,4 +27,13 @@ public class TechnologyUseCase implements TechnologyServicePort {
                             : persistence.save(newTechnology));
         });
     }
+
+    @Override
+    public Mono<Technology> findById(Long id) {
+        return Mono.justOrEmpty(id)
+                .filter(value -> value > 0)
+                .switchIfEmpty(Mono.error(new BusinessException(TechnicalMessage.INVALID_TECHNOLOGY_ID)))
+                .flatMap(persistence::findById)
+                .switchIfEmpty(Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_NOT_FOUND)));
+    }
 }

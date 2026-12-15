@@ -13,7 +13,8 @@ import java.util.Map;
 @Component
 public class ErrorResponseTranslator {
     private static final Map<TechnicalMessage, HttpStatus> BUSINESS_STATUSES = Map.of(
-            TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS, HttpStatus.CONFLICT
+            TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS, HttpStatus.CONFLICT,
+            TechnicalMessage.TECHNOLOGY_NOT_FOUND, HttpStatus.NOT_FOUND
     );
 
     public ErrorResponse translate(Throwable exception) {

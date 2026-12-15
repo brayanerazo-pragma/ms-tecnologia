@@ -20,6 +20,9 @@ class ErrorResponseTranslatorTest {
         assertEquals(new ErrorResponseTranslator.ErrorResponse(HttpStatus.BAD_REQUEST,
                         TechnicalMessage.TECHNOLOGY_NAME_REQUIRED.getMessage()),
                 translator.translate(new BusinessException(TechnicalMessage.TECHNOLOGY_NAME_REQUIRED)));
+        assertEquals(new ErrorResponseTranslator.ErrorResponse(HttpStatus.NOT_FOUND,
+                        TechnicalMessage.TECHNOLOGY_NOT_FOUND.getMessage()),
+                translator.translate(new BusinessException(TechnicalMessage.TECHNOLOGY_NOT_FOUND)));
     }
 
     @Test

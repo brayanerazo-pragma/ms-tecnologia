@@ -87,4 +87,33 @@ class TechnologyUseCaseTest {
                 .verify();
         verifyNoInteractions(persistence);
     }
+
+    @Test
+    void findsExistingTechnologyByPositiveId() {
+        Technology technology = new Technology(1L, "Java", "Lenguaje");
+        when(persistence.findById(1L)).thenReturn(Mono.just(technology));
+
+        Mono<Technology> result = useCase.findById(1L);
+        verifyNoInteractions(persistence);
+        StepVerifier.create(result)
+                .expectNext(technology)
+                .verifyComplete();
+        verify(persistence).findById(1L);
+    }
+
+    @Test
+    void rejectsMissingTechnologyAndInvalidIds() {
+        when(persistence.findById(99L)).thenReturn(Mono.empty());
+
+        StepVerifier.create(useCase.findById(99L))
+                .expectErrorSatisfies(ex -> assertEquals(TechnicalMessage.TECHNOLOGY_NOT_FOUND,
+                        ((BusinessException) ex).getTechnicalMessage()))
+                .verify();
+        for (Long id : new Long[]{null, 0L, -1L}) {
+            StepVerifier.create(useCase.findById(id))
+                    .expectErrorSatisfies(ex -> assertEquals(TechnicalMessage.INVALID_TECHNOLOGY_ID,
+                            ((BusinessException) ex).getTechnicalMessage()))
+                    .verify();
+        }
+    }
 }

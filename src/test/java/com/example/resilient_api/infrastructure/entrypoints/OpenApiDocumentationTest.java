@@ -3,6 +3,7 @@ package com.example.resilient_api.infrastructure.entrypoints;
 import com.example.resilient_api.domain.spi.TechnologyPersistencePort;
 import com.example.resilient_api.domain.exceptions.BusinessException;
 import com.example.resilient_api.domain.enums.TechnicalMessage;
+import com.example.resilient_api.domain.model.Technology;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
@@ -59,6 +60,31 @@ class OpenApiDocumentationTest {
         assertThat(location).isNotBlank();
         client.get().uri(location).exchange().expectStatus().isOk()
                 .expectBody(String.class).value(body -> assertThat(body).contains("Swagger UI"));
+    }
+
+    @Test
+    void documentsAndServesTechnologyLookup() {
+        client.get().uri("/v3/api-docs").exchange().expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.paths['/tecnologias/{id}'].get.operationId").isEqualTo("obtenerTecnologiaPorId")
+                .jsonPath("$.paths['/tecnologias/{id}'].get.parameters[0].name").isEqualTo("id")
+                .jsonPath("$.paths['/tecnologias/{id}'].get.parameters[0].schema.minimum").isEqualTo(1)
+                .jsonPath("$.paths['/tecnologias/{id}'].get.responses['200']").exists()
+                .jsonPath("$.paths['/tecnologias/{id}'].get.responses['400']").exists()
+                .jsonPath("$.paths['/tecnologias/{id}'].get.responses['404']").exists()
+                .jsonPath("$.paths['/tecnologias/{id}'].get.responses['500']").exists();
+
+        when(persistence.findById(1L)).thenReturn(Mono.just(new Technology(1L, "Java", "Lenguaje")));
+        when(persistence.findById(2L)).thenReturn(Mono.empty());
+        when(persistence.findById(3L)).thenReturn(Mono.error(new IllegalStateException("private detail")));
+        client.get().uri("/tecnologias/1").exchange().expectStatus().isOk()
+                .expectBody().json("{\"id\":1,\"nombre\":\"Java\",\"descripcion\":\"Lenguaje\"}", true);
+        client.get().uri("/tecnologias/2").exchange().expectStatus().isNotFound()
+                .expectBody().json("{\"message\":\"Tecnologia no encontrada\"}", true);
+        client.get().uri("/tecnologias/abc").exchange().expectStatus().isBadRequest()
+                .expectBody().json("{\"message\":\"El id debe ser un numero entero positivo\"}", true);
+        client.get().uri("/tecnologias/3").exchange().expectStatus().is5xxServerError()
+                .expectBody().json("{\"message\":\"Something went wrong, please try again\"}", true);
     }
 
     @Test

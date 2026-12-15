@@ -29,4 +29,13 @@ public class TechnologyHandler {
                 .map(mapper::toResponse)
                 .flatMap(saved -> ServerResponse.status(HttpStatus.CREATED).bodyValue(saved));
     }
+
+    public Mono<ServerResponse> findById(ServerRequest request) {
+        return Mono.fromCallable(() -> Long.valueOf(request.pathVariable("id")))
+                .onErrorMap(NumberFormatException.class,
+                        ex -> new BusinessException(ex, TechnicalMessage.INVALID_TECHNOLOGY_ID))
+                .flatMap(service::findById)
+                .map(mapper::toResponse)
+                .flatMap(found -> ServerResponse.ok().bodyValue(found));
+    }
 }
