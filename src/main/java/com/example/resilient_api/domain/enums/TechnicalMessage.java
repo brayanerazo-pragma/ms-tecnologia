@@ -22,7 +22,8 @@ public enum TechnicalMessage {
     TECHNOLOGY_NAME_TOO_LONG("400", "El nombre no puede superar 50 caracteres", "nombre"),
     TECHNOLOGY_DESCRIPTION_REQUIRED("400", "La descripcion es obligatoria", "descripcion"),
     TECHNOLOGY_DESCRIPTION_TOO_LONG("400", "La descripcion no puede superar 90 caracteres", "descripcion"),
-    TECHNOLOGY_ALREADY_EXISTS("409", "Ya existe una tecnologia con ese nombre", "nombre");
+    TECHNOLOGY_ALREADY_EXISTS("409", "Ya existe una tecnologia con ese nombre", "nombre"),
+    ADMIN_ROLE_REQUIRED("403", "Se requiere el rol ADMIN para registrar tecnologias", "X-Role");
 
     private final String code;
     private final String message;

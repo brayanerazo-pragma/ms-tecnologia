@@ -8,6 +8,8 @@ import com.example.resilient_api.domain.usecase.TechnologyUseCase;
 import com.example.resilient_api.infrastructure.entrypoints.handler.TechnologyHandler;
 import com.example.resilient_api.infrastructure.entrypoints.mapper.TechnologyMapper;
 import com.example.resilient_api.infrastructure.entrypoints.router.TechnologyRouter;
+import com.example.resilient_api.infrastructure.entrypoints.filter.AdminRoleWebFilter;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.springframework.http.MediaType;
@@ -22,13 +24,14 @@ class TechnologyRouterTest {
     private final WebTestClient client = WebTestClient.bindToRouterFunction(
             new TechnologyRouter().technologyRoutes(new TechnologyHandler(new TechnologyUseCase(persistence),
                     Mappers.getMapper(TechnologyMapper.class))))
+            .webFilter(new AdminRoleWebFilter(new ObjectMapper()))
             .build();
 
     @Test
     void createsTechnology() {
         when(persistence.existsByName("Java")).thenReturn(Mono.just(false));
         when(persistence.save(any())).thenReturn(Mono.just(new Technology(1L, "Java", "Lenguaje")));
-        client.post().uri("/tecnologias").contentType(MediaType.APPLICATION_JSON)
+        client.post().uri("/tecnologias").header("X-Role", "ADMIN").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"nombre\":\"Java\",\"descripcion\":\"Lenguaje\"}")
                 .exchange().expectStatus().isCreated()
                 .expectBody().jsonPath("$.id").isEqualTo(1)
@@ -38,13 +41,13 @@ class TechnologyRouterTest {
 
     @Test
     void rejectsInvalidAndEmptyRequests() {
-        client.post().uri("/tecnologias").contentType(MediaType.APPLICATION_JSON)
+        client.post().uri("/tecnologias").header("X-Role", "ADMIN").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"nombre\":\"Java\"}")
                 .exchange().expectStatus().isBadRequest()
                 .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.TECHNOLOGY_DESCRIPTION_REQUIRED.getMessage());
-        client.post().uri("/tecnologias").contentType(MediaType.APPLICATION_JSON)
+        client.post().uri("/tecnologias").header("X-Role", "ADMIN").contentType(MediaType.APPLICATION_JSON)
                 .exchange().expectStatus().isBadRequest();
-        client.post().uri("/tecnologias").contentType(MediaType.APPLICATION_JSON)
+        client.post().uri("/tecnologias").header("X-Role", "ADMIN").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{invalid")
                 .exchange().expectStatus().isBadRequest();
         verifyNoInteractions(persistence);
@@ -55,9 +58,29 @@ class TechnologyRouterTest {
         when(persistence.existsByName("Java")).thenReturn(Mono.just(false));
         when(persistence.save(any())).thenReturn(Mono.error(new BusinessException(
                 new RuntimeException("duplicate"), TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS)));
-        client.post().uri("/tecnologias").contentType(MediaType.APPLICATION_JSON)
+        client.post().uri("/tecnologias").header("X-Role", "ADMIN").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"nombre\":\"Java\",\"descripcion\":\"Lenguaje\"}")
                 .exchange().expectStatus().isEqualTo(409)
                 .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS.getMessage());
+    }
+
+    @Test
+    void rejectsMissingInvalidAndAmbiguousRolesBeforeAccessingPersistence() {
+        client.post().uri("/tecnologias").exchange().expectStatus().isForbidden()
+                .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.ADMIN_ROLE_REQUIRED.getMessage());
+        for (String role : new String[]{"", "PERSONA", "admin", "ADMIN,PERSONA"}) {
+            client.post().uri("/tecnologias").header("X-Role", role)
+                    .exchange().expectStatus().isForbidden();
+        }
+        client.post().uri("/tecnologias").header("X-Role", "ADMIN", "PERSONA")
+                .exchange().expectStatus().isForbidden();
+        client.post().uri("/tecnologias;ignored=value").exchange().expectStatus().isForbidden();
+        client.post().uri(java.net.URI.create("/%74ecnologias")).exchange().expectStatus().isForbidden();
+        verifyNoInteractions(persistence);
+    }
+
+    @Test
+    void leavesOtherRequestsUnchanged() {
+        client.get().uri("/actuator/health").exchange().expectStatus().isNotFound();
     }
 }

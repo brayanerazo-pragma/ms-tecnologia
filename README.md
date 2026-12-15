@@ -43,7 +43,7 @@ Compose; una base PostgreSQL anterior no se migra automaticamente.
 
 ## Registrar tecnologia
 
-`POST /tecnologias` con `Content-Type: application/json`:
+`POST /tecnologias` con `Content-Type: application/json` y `X-Role: ADMIN`:
 
 ```json
 {"nombre":"Java","descripcion":"Lenguaje de programacion"}
@@ -64,13 +64,17 @@ HAVING COUNT(*) > 1;`. Haz una copia de seguridad y aplica el script
 `migrations\001-nombre-unico.sql` una sola vez. La operacion falla si existen
 duplicados al normalizar los nombres; no elimina ni combina registros.
 
+El filtro WebFlux exige una unica cabecera `X-Role` con el valor exacto `ADMIN`
+para registrar tecnologias. Si falta o es invalida devuelve HTTP 403. No afecta
+otras rutas o metodos. Esto no autentica al usuario: cualquier cliente que pueda
+acceder directamente al servicio puede enviar esa cabecera. Para usarlo como
+control de acceso confiable, un gateway autenticado debe sobrescribir la
+cabecera y restringir el acceso directo al microservicio.
+
 El caso de uso normaliza el nombre y consulta si existe antes de guardarlo.
 MySQL conserva el indice unico y la comparacion sin distinguir mayusculas como
 respaldo para registros concurrentes; la consulta previa por si sola no evita
 duplicados simultaneos.
-
-El proyecto no incluye autenticacion ni autorizacion: el endpoint no restringe
-el acceso a administradores.
 
 Los adaptadores HTTP y de persistencia utilizan mappers para convertir los DTO y
 las entidades al modelo de dominio y viceversa. Los puertos del dominio definen
