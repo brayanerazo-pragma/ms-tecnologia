@@ -42,6 +42,29 @@ public class TechnologyHandler {
                 .doOnError(ex -> log.error("Error al registrar la tecnologia", ex));
     }
 
+    public Mono<ServerResponse> findById(ServerRequest request) {
+        return Mono.fromCallable(() -> Long.valueOf(request.pathVariable("id")))
+                .onErrorMap(NumberFormatException.class,
+                        ex -> new BusinessException(ex, TechnicalMessage.INVALID_TECHNOLOGY_ID))
+                .flatMap(service::findById)
+                .map(mapper::toResponse)
+                .flatMap(found -> ServerResponse.ok().bodyValue(found))
+                .onErrorResume(BusinessException.class, ex -> {
+                    TechnicalMessage message = ex.getTechnicalMessage();
+                    if (message == TechnicalMessage.TECHNOLOGY_NOT_FOUND) {
+                        return error(HttpStatus.NOT_FOUND, message.getMessage());
+                    }
+                    if (message == TechnicalMessage.INVALID_TECHNOLOGY_ID) {
+                        return error(HttpStatus.BAD_REQUEST, message.getMessage());
+                    }
+                    return error(HttpStatus.INTERNAL_SERVER_ERROR, TechnicalMessage.INTERNAL_ERROR.getMessage());
+                })
+                .onErrorResume(Exception.class, ex -> {
+                    log.error("Error al consultar la tecnologia", ex);
+                    return error(HttpStatus.INTERNAL_SERVER_ERROR, TechnicalMessage.INTERNAL_ERROR.getMessage());
+                });
+    }
+
     private Mono<ServerResponse> error(HttpStatus status, String message) {
         return ServerResponse.status(status).bodyValue(Map.of("message", message));
     }

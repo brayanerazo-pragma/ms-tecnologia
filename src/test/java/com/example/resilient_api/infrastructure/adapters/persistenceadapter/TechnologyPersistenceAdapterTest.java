@@ -49,4 +49,14 @@ class TechnologyPersistenceAdapterTest {
                 })
                 .verify();
     }
+
+    @Test
+    void findsTechnologyById() {
+        when(repository.findById(1L))
+                .thenReturn(Mono.just(new TechnologyEntity(1L, "Java", "Lenguaje")));
+
+        StepVerifier.create(adapter.findById(1L))
+                .expectNext(new Technology(1L, "Java", "Lenguaje"))
+                .verifyComplete();
+    }
 }
