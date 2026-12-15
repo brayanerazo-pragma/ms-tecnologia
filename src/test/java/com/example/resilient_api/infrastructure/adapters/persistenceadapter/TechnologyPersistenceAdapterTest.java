@@ -2,6 +2,7 @@ package com.example.resilient_api.infrastructure.adapters.persistenceadapter;
 
 import com.example.resilient_api.domain.enums.TechnicalMessage;
 import com.example.resilient_api.domain.exceptions.BusinessException;
+import com.example.resilient_api.domain.exceptions.TechnicalException;
 import com.example.resilient_api.domain.model.Technology;
 import com.example.resilient_api.infrastructure.adapters.persistenceadapter.entity.TechnologyEntity;
 import com.example.resilient_api.infrastructure.adapters.persistenceadapter.mapper.TechnologyEntityMapper;
@@ -46,6 +47,21 @@ class TechnologyPersistenceAdapterTest {
                     BusinessException businessException = assertInstanceOf(BusinessException.class, ex);
                     assertEquals(TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS, businessException.getTechnicalMessage());
                     assertSame(cause, businessException.getCause());
+                })
+                .verify();
+    }
+
+    @Test
+    void treatsInvalidPersistedTechnologyAsInternalError() {
+        when(repository.save(any(TechnologyEntity.class)))
+                .thenReturn(Mono.just(new TechnologyEntity(1L, "", "Lenguaje")));
+
+        StepVerifier.create(adapter.save(new Technology(null, "Java", "Lenguaje")))
+                .expectErrorSatisfies(ex -> {
+                    TechnicalException technicalException = assertInstanceOf(TechnicalException.class, ex);
+                    assertEquals(TechnicalMessage.INTERNAL_ERROR_IN_ADAPTERS,
+                            technicalException.getTechnicalMessage());
+                    assertInstanceOf(BusinessException.class, technicalException.getCause());
                 })
                 .verify();
     }
