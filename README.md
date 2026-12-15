@@ -64,6 +64,14 @@ HAVING COUNT(*) > 1;`. Haz una copia de seguridad y aplica el script
 `migrations\001-nombre-unico.sql` una sola vez. La operacion falla si existen
 duplicados al normalizar los nombres; no elimina ni combina registros.
 
+La prueba concurrente con MySQL real esta desactivada por defecto. Para
+ejecutarla, prepara una base de datos aislada y configura las variables
+`TECHNOLOGY_TEST_DB_URL` (URL R2DBC), `TECHNOLOGY_TEST_DB_USERNAME` y
+`TECHNOLOGY_TEST_DB_PASSWORD`. Despues ejecuta:
+`$env:TECHNOLOGY_MYSQL_INTEGRATION_TEST = "true"; .\gradlew.bat test --tests "*TechnologyConcurrencyIntegrationTest" --rerun-tasks`.
+La prueba crea la tabla si no existe e inserta datos de prueba; no uses una
+base compartida o con datos importantes.
+
 El filtro WebFlux exige una unica cabecera `X-Role` con el valor exacto `ADMIN`
 para registrar tecnologias. Si falta o es invalida devuelve HTTP 403. No afecta
 otras rutas o metodos. Esto no autentica al usuario: cualquier cliente que pueda
