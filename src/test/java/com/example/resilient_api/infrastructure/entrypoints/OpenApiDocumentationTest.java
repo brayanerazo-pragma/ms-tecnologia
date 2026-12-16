@@ -69,22 +69,28 @@ class OpenApiDocumentationTest {
                 .jsonPath("$.paths['/tecnologias/{id}'].get.operationId").isEqualTo("obtenerTecnologiaPorId")
                 .jsonPath("$.paths['/tecnologias/{id}'].get.parameters[0].name").isEqualTo("id")
                 .jsonPath("$.paths['/tecnologias/{id}'].get.parameters[0].schema.minimum").isEqualTo(1)
+                .jsonPath("$.paths['/tecnologias/{id}'].get.parameters[1].name").isEqualTo("X-Role")
+                .jsonPath("$.paths['/tecnologias/{id}'].get.parameters[1].required").isEqualTo(true)
+                .jsonPath("$.paths['/tecnologias/{id}'].get.parameters[1].schema.enum[0]").isEqualTo("ADMIN")
                 .jsonPath("$.paths['/tecnologias/{id}'].get.responses['200']").exists()
                 .jsonPath("$.paths['/tecnologias/{id}'].get.responses['400']").exists()
+                .jsonPath("$.paths['/tecnologias/{id}'].get.responses['403']").exists()
                 .jsonPath("$.paths['/tecnologias/{id}'].get.responses['404']").exists()
                 .jsonPath("$.paths['/tecnologias/{id}'].get.responses['500']").exists();
 
         when(persistence.findById(1L)).thenReturn(Mono.just(new Technology(1L, "Java", "Lenguaje")));
         when(persistence.findById(2L)).thenReturn(Mono.empty());
         when(persistence.findById(3L)).thenReturn(Mono.error(new IllegalStateException("private detail")));
-        client.get().uri("/tecnologias/1").exchange().expectStatus().isOk()
+        client.get().uri("/tecnologias/1").header("X-Role", "ADMIN").exchange().expectStatus().isOk()
                 .expectBody().json("{\"id\":1,\"nombre\":\"Java\",\"descripcion\":\"Lenguaje\"}", true);
-        client.get().uri("/tecnologias/2").exchange().expectStatus().isNotFound()
+        client.get().uri("/tecnologias/2").header("X-Role", "ADMIN").exchange().expectStatus().isNotFound()
                 .expectBody().json("{\"message\":\"Tecnologia no encontrada\"}", true);
-        client.get().uri("/tecnologias/abc").exchange().expectStatus().isBadRequest()
+        client.get().uri("/tecnologias/abc").header("X-Role", "ADMIN").exchange().expectStatus().isBadRequest()
                 .expectBody().json("{\"message\":\"El id debe ser un numero entero positivo\"}", true);
-        client.get().uri("/tecnologias/3").exchange().expectStatus().is5xxServerError()
+        client.get().uri("/tecnologias/3").header("X-Role", "ADMIN").exchange().expectStatus().is5xxServerError()
                 .expectBody().json("{\"message\":\"Something went wrong, please try again\"}", true);
+        client.get().uri("/tecnologias/1").exchange().expectStatus().isForbidden()
+                .expectBody().json("{\"message\":\"Se requiere el rol ADMIN para consultar tecnologias\"}", true);
     }
 
     @Test

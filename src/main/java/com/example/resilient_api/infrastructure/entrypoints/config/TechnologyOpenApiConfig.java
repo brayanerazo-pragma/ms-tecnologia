@@ -44,15 +44,21 @@ public class TechnologyOpenApiConfig {
                 .operationId("obtenerTecnologiaPorId")
                 .tags(List.of("Tecnologias"))
                 .summary("Obtener una tecnologia por ID")
+                .description("X-Role es un control por cabecera, no un mecanismo de autenticacion.")
                 .addParametersItem(new Parameter().name("id").in("path").required(true)
                         .description("Identificador numerico positivo")
                         .schema(new io.swagger.v3.oas.models.media.IntegerSchema()
                                 .format("int64").minimum(java.math.BigDecimal.ONE)))
+                .addParametersItem(new Parameter().name("X-Role").in("header").required(true)
+                        .description("Una unica cabecera con valor exacto ADMIN")
+                        .schema(new StringSchema()._enum(List.of("ADMIN"))._default("ADMIN")))
                 .responses(new ApiResponses()
                         .addApiResponse("200", new ApiResponse().description("Tecnologia existente")
                                 .content(json(new Schema<>().$ref("#/components/schemas/TechnologyResponse"))))
                         .addApiResponse("400", errorResponse("ID invalido",
                                 "El id debe ser un numero entero positivo"))
+                        .addApiResponse("403", errorResponse("Cabecera de rol ausente, invalida o multiple",
+                                "Se requiere el rol ADMIN para consultar tecnologias"))
                         .addApiResponse("404", errorResponse("Tecnologia inexistente",
                                 "Tecnologia no encontrada"))
                         .addApiResponse("500", errorResponse("Error interno",

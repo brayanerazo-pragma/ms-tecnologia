@@ -25,7 +25,8 @@ public enum TechnicalMessage {
     TECHNOLOGY_ALREADY_EXISTS("409", "Ya existe una tecnologia con ese nombre", "nombre"),
     INVALID_TECHNOLOGY_ID("400", "El id debe ser un numero entero positivo", "id"),
     TECHNOLOGY_NOT_FOUND("404", "Tecnologia no encontrada", "id"),
-    ADMIN_ROLE_REQUIRED("403", "Se requiere el rol ADMIN para registrar tecnologias", "X-Role");
+    ADMIN_ROLE_REQUIRED("403", "Se requiere el rol ADMIN para registrar tecnologias", "X-Role"),
+    ADMIN_ROLE_REQUIRED_FOR_LOOKUP("403", "Se requiere el rol ADMIN para consultar tecnologias", "X-Role");
 
     private final String code;
     private final String message;

@@ -73,8 +73,8 @@ La prueba crea la tabla si no existe e inserta datos de prueba; no uses una
 base compartida o con datos importantes.
 
 El filtro WebFlux exige una unica cabecera `X-Role` con el valor exacto `ADMIN`
-para registrar tecnologias. Si falta o es invalida devuelve HTTP 403. No afecta
-otras rutas o metodos. Esto no autentica al usuario: cualquier cliente que pueda
+para registrar tecnologias y consultarlas por ID. Si falta o es invalida devuelve
+HTTP 403. No afecta otras rutas o metodos. Esto no autentica al usuario: cualquier cliente que pueda
 acceder directamente al servicio puede enviar esa cabecera. Para usarlo como
 control de acceso confiable, un gateway autenticado debe sobrescribir la
 cabecera y restringir el acceso directo al microservicio.
@@ -106,17 +106,18 @@ el manejador de estados de WebFlux para conservar el cuerpo JSON.
 
 ## Consultar tecnologia
 
-`GET /tecnologias/{id}` consulta un identificador entero positivo y devuelve
+`GET /tecnologias/{id}` con `X-Role: ADMIN` consulta un identificador entero positivo y devuelve
 HTTP 200 con `id`, `nombre` y `descripcion`. Si el ID no es valido devuelve
-400, y si no existe devuelve 404. La consulta actualmente no exige rol ni
-autenticacion; el acceso interno y su proteccion estan pendientes de acuerdo.
+400, y si no existe devuelve 404. Si falta la cabecera de rol o es invalida,
+devuelve 403. La cabecera no implementa autenticacion: se requiere un gateway
+confiable para restringir el acceso.
 
 ## Swagger / OpenAPI
 
 Con la aplicacion iniciada, abre `/swagger-ui.html` en el mismo host y puerto
 del microservicio. El contrato JSON esta disponible en `/v3/api-docs`.
 La documentacion incluye los DTO, las restricciones de los campos, la cabecera
-obligatoria `X-Role: ADMIN` para el registro y las respuestas de ambas operaciones.
+obligatoria `X-Role: ADMIN` y las respuestas de ambas operaciones.
 En Swagger UI usa **Try it out** y conserva `ADMIN` en el parametro `X-Role`.
 Las rutas de documentacion no requieren esa cabecera.
 Las configuraciones HTTP se ubican en `infrastructure.entrypoints.config`.

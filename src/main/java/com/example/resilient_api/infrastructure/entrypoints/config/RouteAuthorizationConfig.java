@@ -15,4 +15,10 @@ public class RouteAuthorizationConfig {
         return new RouteRoleRule(HttpMethod.POST, "/tecnologias", Set.of("ADMIN"),
                 TechnicalMessage.ADMIN_ROLE_REQUIRED);
     }
+
+    @Bean
+    public RouteRoleRule technologyLookupRule() {
+        return new RouteRoleRule(HttpMethod.GET, "/tecnologias/{id}", Set.of("ADMIN"),
+                TechnicalMessage.ADMIN_ROLE_REQUIRED_FOR_LOOKUP);
+    }
 }
