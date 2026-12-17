@@ -14,6 +14,14 @@ el entorno de la aplicacion antes de iniciarla con `gradlew.bat bootRun`
 `DB_HOST=localhost` y el mismo `DB_PORT` de Compose. Compose lee `.env`
 automaticamente, pero la aplicacion no lo carga.
 
+El microservicio HTTP escucha en `8080` por defecto (`http://localhost:8080`).
+Puede cambiarlo con la variable de entorno `SERVER_PORT`. Este puerto es
+independiente de `DB_PORT` (3307 para MySQL). Swagger UI esta disponible en
+`http://localhost:8080/swagger-ui.html` y OpenAPI en
+`http://localhost:8080/v3/api-docs` con el puerto predeterminado.
+Los consumidores deben apuntar al puerto HTTP; para `ms-capacidad`, configure
+`TECHNOLOGY_SERVICE_BASE_URL=http://localhost:8080`.
+
 ## Ambientes
 
 Selecciona el perfil con la variable de entorno `SPRING_PROFILES_ACTIVE`:
