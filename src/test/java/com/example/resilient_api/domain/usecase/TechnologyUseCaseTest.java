@@ -3,6 +3,7 @@ package com.example.resilient_api.domain.usecase;
 import com.example.resilient_api.domain.enums.TechnicalMessage;
 import com.example.resilient_api.domain.exceptions.BusinessException;
 import com.example.resilient_api.domain.model.Technology;
+import com.example.resilient_api.domain.spi.TechnologyCoordinationPort;
 import com.example.resilient_api.domain.spi.TechnologyPersistencePort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class TechnologyUseCaseTest {
     @BeforeEach
     void setUp() {
         persistence = mock(TechnologyPersistencePort.class);
-        useCase = new TechnologyUseCase(persistence);
+        useCase = new TechnologyUseCase(persistence, mock(TechnologyCoordinationPort.class));
     }
 
     @Test

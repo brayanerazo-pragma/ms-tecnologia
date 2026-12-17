@@ -1,6 +1,9 @@
 server:
   port: ${SERVER_PORT:8080}
 
+technology-cleanup:
+  enabled: ${TECHNOLOGY_CLEANUP_ENABLED:false}
+
 spring:
   application:
     name: ms-tecnologia
@@ -11,4 +14,4 @@ spring:
   sql:
     init:
       mode: never
-      schema-locations: classpath:schema.sql
+      schema-locations: classpath:schema.sql,classpath:technology-coordination.sql

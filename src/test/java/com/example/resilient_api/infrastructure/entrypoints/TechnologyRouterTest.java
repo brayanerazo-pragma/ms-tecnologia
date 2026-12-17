@@ -4,6 +4,7 @@ import com.example.resilient_api.domain.enums.TechnicalMessage;
 import com.example.resilient_api.infrastructure.entrypoints.config.RouteAuthorizationConfig;
 import com.example.resilient_api.domain.exceptions.BusinessException;
 import com.example.resilient_api.domain.model.Technology;
+import com.example.resilient_api.domain.spi.TechnologyCoordinationPort;
 import com.example.resilient_api.domain.spi.TechnologyPersistencePort;
 import com.example.resilient_api.domain.usecase.TechnologyUseCase;
 import com.example.resilient_api.infrastructure.entrypoints.handler.TechnologyHandler;
@@ -30,7 +31,8 @@ class TechnologyRouterTest {
     private final TechnologyPersistencePort persistence = mock(TechnologyPersistencePort.class);
     private final WebTestClient client = WebTestClient.bindToServer(new HttpHandlerConnector(
             WebHttpHandlerBuilder.webHandler(RouterFunctions.toWebHandler(
-                            new TechnologyRouter().technologyRoutes(new TechnologyHandler(new TechnologyUseCase(persistence),
+                            new TechnologyRouter().technologyRoutes(new TechnologyHandler(
+                                    new TechnologyUseCase(persistence, mock(TechnologyCoordinationPort.class)),
                                     Mappers.getMapper(TechnologyMapper.class)))))
                     .filter(new RoleAuthorizationWebFilter(new ObjectMapper(),
                             java.util.List.of(new RouteAuthorizationConfig().technologyRegistrationRule(),
