@@ -26,7 +26,11 @@ public enum TechnicalMessage {
     INVALID_TECHNOLOGY_ID("400", "El id debe ser un numero entero positivo", "id"),
     TECHNOLOGY_NOT_FOUND("404", "Tecnologia no encontrada", "id"),
     ADMIN_ROLE_REQUIRED("403", "Se requiere el rol ADMIN para registrar tecnologias", "X-Role"),
-    ADMIN_ROLE_REQUIRED_FOR_LOOKUP("403", "Se requiere el rol ADMIN para consultar tecnologias", "X-Role");
+    ADMIN_ROLE_REQUIRED_FOR_LOOKUP("403", "Se requiere el rol ADMIN para consultar tecnologias", "X-Role"),
+    INVALID_TECHNOLOGY_BATCH("400", "Se requiere UUID de operacion y entre 1 y 100 IDs enteros positivos", ""),
+    TECHNOLOGY_OPERATION_CONFLICT("409", "Operacion reutilizada con otros datos o reserva ya liberada", ""),
+    TECHNOLOGY_COORDINATION_UNAVAILABLE("503", "Operacion no confirmada; reintente con la misma clave", ""),
+    ADMIN_ROLE_REQUIRED_FOR_COORDINATION("403", "Se requiere el rol ADMIN para coordinar tecnologias", "X-Role");
 
     private final String code;
     private final String message;
