@@ -132,6 +132,76 @@ Las configuraciones HTTP se ubican en `infrastructure.entrypoints.config`.
 El contrato de las operaciones se configura en `TechnologyOpenApiConfig`;
 `TechnologyRouter` contiene solamente el enrutamiento.
 
+## HU-6B: coordinacion y eliminacion de tecnologias
+
+Las operaciones internas requieren una unica cabecera `X-Role: ADMIN`. Se
+reutiliza el filtro existente por decision explicita: NO autentica a
+`ms-capacidad`, cualquiera puede enviar esa cabecera. La seguridad efectiva
+requerida por la HU queda pendiente; no exponer estas rutas como si estuvieran
+autenticadas.
+
+| Operacion | Ruta | Respuesta |
+| --- | --- | --- |
+| Reservar referencias | `PUT /tecnologias/referencias/{operationId}` | 204 |
+| Liberar referencias | `PUT /tecnologias/referencias/{operationId}/liberacion` | 204 |
+| Solicitar/reintentar borrado | `POST /tecnologias/eliminaciones` | 200 o 202 |
+
+PUT y POST reciben `{"ids":[1,2]}` (1 a 100 enteros positivos; se deduplican
+y ordenan) e `Idempotency-Key` UUID canonico. En PUT la clave coincide con
+`operationId`. La misma clave con otro conjunto o tipo de operacion devuelve
+409. La liberacion admite llegar antes que la reserva y deja una marca durable
+que impide reactivar reservas tardias. Las claves y marcas no deben purgarse
+mientras puedan llegar reintentos.
+
+El borrado devuelve `operationId`, `pending` y `results` con `id` y `status`:
+`ELIMINADA` (incluye inexistentes), `CONSERVADA` (referenciada) o `PENDIENTE`.
+202 nunca confirma una eliminacion; reenviar POST con los mismos IDs y clave
+para reanudarla u obtener su resultado. Un resultado terminal se conserva incluso tras
+liberar referencias; para evaluar de nuevo una tecnologia conservada use
+otra clave. 400 indica entradas invalidas, 403 cabecera de rol invalida, 404
+tecnologia a reservar inexistente, 409 conflicto y 503 resultado no
+confirmado: reintentar con los mismos IDs y clave. Los errores internos
+siguen el manejador global, sin detalles de infraestructura.
+
+Todas las reservas, liberaciones y decisiones de borrado comparten una fila
+InnoDB bloqueada transaccionalmente, incluso entre replicas. Esto serializa
+los lotes y limita el rendimiento, pero evita la carrera entre comprobacion
+y borrado sin transacciones distribuidas. Una FK RESTRICT es respaldo adicional.
+Cada lote de borrado es atomico; su intencion se confirma antes, por separado,
+para que un fallo deje trabajo pendiente recuperable. Las reservas no caducan.
+
+### Despliegue inicial obligatorio
+
+El borrado viene deshabilitado (`TECHNOLOGY_CLEANUP_ENABLED=false`); las
+solicitudes se guardan como pendientes. Antes de habilitarlo:
+
+1. Respaldar ambas bases y pausar TODOS los escritores de asociaciones y los
+   consumidores de borrados, incluidas versiones antiguas.
+2. Aplicar `src\main\resources\technology-coordination.sql` sobre tecnologia,
+   con `technologies` ya creada y en InnoDB. En local/dev el inicializador
+   aplica ambos scripts; en otros perfiles se requiere aplicacion manual.
+3. Aplicar el esquema y backfill `technology-reference-jobs.sql` de capacidad
+   con sus escritores aun pausados. Desplegar la version coordinada y dejar
+   que su reconciliador registre todas las referencias preexistentes.
+4. Verificar que todas las capacidades y asociaciones tienen un trabajo
+   ACTIVE con la lista exacta de IDs, y que esas reservas existen completas
+   en `technology_references`. Si alguna tecnologia falta, resolver el dato
+   inconsistente; no habilitar el borrado ni marcar el trabajo a mano.
+5. Habilitar `TECHNOLOGY_CLEANUP_ENABLED=true` en todas las replicas de
+   tecnologia y reanudar solo escritores que usen el protocolo. Ante una
+   restauracion o retorno a versiones antiguas, deshabilitar primero el borrado
+   y repetir la reconciliacion con escrituras pausadas.
+
+Nunca compartir tablas ni crear FKs entre las bases de los micros. No modificar
+asociaciones directamente ni reutilizar IDs de capacidades/tecnologias.
+HU-6A conserva la responsabilidad de comprobar referencias desde bootcamps:
+esta entrega no expone un endpoint para eliminar capacidades sin esa proteccion.
+
+Las pruebas opcionales `TechnologyCoordinationIntegrationTest` usan las mismas
+variables `TECHNOLOGY_MYSQL_INTEGRATION_TEST`, `TECHNOLOGY_TEST_DB_URL`,
+`TECHNOLOGY_TEST_DB_USERNAME` y `TECHNOLOGY_TEST_DB_PASSWORD` descritas arriba.
+Requieren un esquema desechable y permisos DDL (crean tablas y triggers).
+
 ## Cobertura de pruebas
 
 Ejecuta `.\gradlew.bat test` (o `./gradlew test`) para correr las pruebas y
