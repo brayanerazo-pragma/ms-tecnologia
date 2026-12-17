@@ -170,27 +170,16 @@ y borrado sin transacciones distribuidas. Una FK RESTRICT es respaldo adicional.
 Cada lote de borrado es atomico; su intencion se confirma antes, por separado,
 para que un fallo deje trabajo pendiente recuperable. Las reservas no caducan.
 
-### Despliegue inicial obligatorio
+### Borrado habilitado
 
-El borrado viene deshabilitado (`TECHNOLOGY_CLEANUP_ENABLED=false`); las
-solicitudes se guardan como pendientes. Antes de habilitarlo:
-
-1. Respaldar ambas bases y pausar TODOS los escritores de asociaciones y los
-   consumidores de borrados, incluidas versiones antiguas.
-2. Aplicar `src\main\resources\technology-coordination.sql` sobre tecnologia,
-   con `technologies` ya creada y en InnoDB. En local/dev el inicializador
-   aplica ambos scripts; en otros perfiles se requiere aplicacion manual.
-3. Aplicar el esquema y backfill `technology-reference-jobs.sql` de capacidad
-   con sus escritores aun pausados. Desplegar la version coordinada y dejar
-   que su reconciliador registre todas las referencias preexistentes.
-4. Verificar que todas las capacidades y asociaciones tienen un trabajo
-   ACTIVE con la lista exacta de IDs, y que esas reservas existen completas
-   en `technology_references`. Si alguna tecnologia falta, resolver el dato
-   inconsistente; no habilitar el borrado ni marcar el trabajo a mano.
-5. Habilitar `TECHNOLOGY_CLEANUP_ENABLED=true` en todas las replicas de
-   tecnologia y reanudar solo escritores que usen el protocolo. Ante una
-   restauracion o retorno a versiones antiguas, deshabilitar primero el borrado
-   y repetir la reconciliacion con escrituras pausadas.
+El borrado viene habilitado (`TECHNOLOGY_CLEANUP_ENABLED=true`): una
+tecnologia sin reservas se considera sin uso y se elimina. Por eso es
+requisito (HU-6A) que toda capacidad, incluidas las existentes, tenga su
+reserva antes de que ms-capacidad llame `POST /tecnologias/eliminaciones`;
+este servicio no puede detectar capacidades sin reserva. Si no se garantiza,
+poner `TECHNOLOGY_CLEANUP_ENABLED=false` (los borrados quedan `PENDIENTE`)
+hasta registrar sus reservas. Fuera de local/dev aplicar manualmente
+`schema.sql` y `technology-coordination.sql`.
 
 Nunca compartir tablas ni crear FKs entre las bases de los micros. No modificar
 asociaciones directamente ni reutilizar IDs de capacidades/tecnologias.

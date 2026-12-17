@@ -29,7 +29,7 @@ public class TechnologyCoordinationAdapter implements TechnologyCoordinationPort
     private final boolean deletionEnabled;
 
     public TechnologyCoordinationAdapter(DatabaseClient database, ReactiveTransactionManager transactionManager,
-                                         @Value("${technology-cleanup.enabled:false}") boolean deletionEnabled) {
+                                         @Value("${technology-cleanup.enabled:true}") boolean deletionEnabled) {
         this.database = database;
         this.transactions = TransactionalOperator.create(transactionManager);
         this.deletionEnabled = deletionEnabled;
