@@ -43,7 +43,7 @@ public class TechnologyCoordinationOpenApiConfig {
 
     private Operation operation(String id, boolean deletion) {
         String details = deletion
-                ? "El borrado esta deshabilitado por defecto hasta sincronizar las referencias existentes. "
+                ? "El borrado viene habilitado por defecto (TECHNOLOGY_CLEANUP_ENABLED=true): una tecnologia sin reservas se considera sin uso. Con false, los borrados quedan PENDIENTE. "
                     + "202 y PENDIENTE: reenvie el POST con la misma clave. "
                     + "200 contiene ELIMINADA (tambien si ya no existe) o CONSERVADA por referencias. "
                     + "Un resultado terminal no se reevalua: tras liberar referencias use una nueva operacion."
