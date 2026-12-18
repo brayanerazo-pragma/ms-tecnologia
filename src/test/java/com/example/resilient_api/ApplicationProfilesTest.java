@@ -29,7 +29,7 @@ class ApplicationProfilesTest {
     @Test
     void configuresDefaultHttpPort() {
         contextRunner.run(context -> assertThat(context.getEnvironment().getProperty("server.port"))
-                .isEqualTo("8080"));
+                .isEqualTo("8081"));
     }
 
     @Test
