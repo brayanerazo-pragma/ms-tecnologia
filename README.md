@@ -14,6 +14,14 @@ el entorno de la aplicacion antes de iniciarla con `gradlew.bat bootRun`
 `DB_HOST=localhost` y el mismo `DB_PORT` de Compose. Compose lee `.env`
 automaticamente, pero la aplicacion no lo carga.
 
+El microservicio HTTP escucha en `8081` por defecto (`http://localhost:8081`).
+Puede cambiarlo con la variable de entorno `SERVER_PORT`. Este puerto es
+independiente de `DB_PORT` (3307 para MySQL). Swagger UI esta disponible en
+`http://localhost:8081/swagger-ui.html` y OpenAPI en
+`http://localhost:8081/v3/api-docs` con el puerto predeterminado.
+Los consumidores deben apuntar al puerto HTTP; para `ms-capacidad`, configure
+`TECHNOLOGY_SERVICE_BASE_URL=http://localhost:8081`.
+
 ## Ambientes
 
 Selecciona el perfil con la variable de entorno `SPRING_PROFILES_ACTIVE`:
@@ -73,8 +81,8 @@ La prueba crea la tabla si no existe e inserta datos de prueba; no uses una
 base compartida o con datos importantes.
 
 El filtro WebFlux exige una unica cabecera `X-Role` con el valor exacto `ADMIN`
-para registrar tecnologias. Si falta o es invalida devuelve HTTP 403. No afecta
-otras rutas o metodos. Esto no autentica al usuario: cualquier cliente que pueda
+para registrar tecnologias y consultarlas por ID. Si falta o es invalida devuelve
+HTTP 403. No afecta otras rutas o metodos. Esto no autentica al usuario: cualquier cliente que pueda
 acceder directamente al servicio puede enviar esa cabecera. Para usarlo como
 control de acceso confiable, un gateway autenticado debe sobrescribir la
 cabecera y restringir el acceso directo al microservicio.
@@ -106,22 +114,82 @@ el manejador de estados de WebFlux para conservar el cuerpo JSON.
 
 ## Consultar tecnologia
 
-`GET /tecnologias/{id}` consulta un identificador entero positivo y devuelve
+`GET /tecnologias/{id}` con `X-Role: ADMIN` consulta un identificador entero positivo y devuelve
 HTTP 200 con `id`, `nombre` y `descripcion`. Si el ID no es valido devuelve
-400, y si no existe devuelve 404. La consulta actualmente no exige rol ni
-autenticacion; el acceso interno y su proteccion estan pendientes de acuerdo.
+400, y si no existe devuelve 404. Si falta la cabecera de rol o es invalida,
+devuelve 403. La cabecera no implementa autenticacion: se requiere un gateway
+confiable para restringir el acceso.
 
 ## Swagger / OpenAPI
 
 Con la aplicacion iniciada, abre `/swagger-ui.html` en el mismo host y puerto
 del microservicio. El contrato JSON esta disponible en `/v3/api-docs`.
 La documentacion incluye los DTO, las restricciones de los campos, la cabecera
-obligatoria `X-Role: ADMIN` para el registro y las respuestas de ambas operaciones.
+obligatoria `X-Role: ADMIN` y las respuestas de ambas operaciones.
 En Swagger UI usa **Try it out** y conserva `ADMIN` en el parametro `X-Role`.
 Las rutas de documentacion no requieren esa cabecera.
 Las configuraciones HTTP se ubican en `infrastructure.entrypoints.config`.
 El contrato de las operaciones se configura en `TechnologyOpenApiConfig`;
 `TechnologyRouter` contiene solamente el enrutamiento.
+
+## HU-6B: coordinacion y eliminacion de tecnologias
+
+Las operaciones internas requieren una unica cabecera `X-Role: ADMIN`. Se
+reutiliza el filtro existente por decision explicita: NO autentica a
+`ms-capacidad`, cualquiera puede enviar esa cabecera. La seguridad efectiva
+requerida por la HU queda pendiente; no exponer estas rutas como si estuvieran
+autenticadas.
+
+| Operacion | Ruta | Respuesta |
+| --- | --- | --- |
+| Reservar referencias | `PUT /tecnologias/referencias/{operationId}` | 204 |
+| Liberar referencias | `PUT /tecnologias/referencias/{operationId}/liberacion` | 204 |
+| Solicitar/reintentar borrado | `POST /tecnologias/eliminaciones` | 200 o 202 |
+
+PUT y POST reciben `{"ids":[1,2]}` (1 a 100 enteros positivos; se deduplican
+y ordenan) e `Idempotency-Key` UUID canonico. En PUT la clave coincide con
+`operationId`. La misma clave con otro conjunto o tipo de operacion devuelve
+409. La liberacion admite llegar antes que la reserva y deja una marca durable
+que impide reactivar reservas tardias. Las claves y marcas no deben purgarse
+mientras puedan llegar reintentos.
+
+El borrado devuelve `operationId`, `pending` y `results` con `id` y `status`:
+`ELIMINADA` (incluye inexistentes), `CONSERVADA` (referenciada) o `PENDIENTE`.
+202 nunca confirma una eliminacion; reenviar POST con los mismos IDs y clave
+para reanudarla u obtener su resultado. Un resultado terminal se conserva incluso tras
+liberar referencias; para evaluar de nuevo una tecnologia conservada use
+otra clave. 400 indica entradas invalidas, 403 cabecera de rol invalida, 404
+tecnologia a reservar inexistente, 409 conflicto y 503 resultado no
+confirmado: reintentar con los mismos IDs y clave. Los errores internos
+siguen el manejador global, sin detalles de infraestructura.
+
+Todas las reservas, liberaciones y decisiones de borrado comparten una fila
+InnoDB bloqueada transaccionalmente, incluso entre replicas. Esto serializa
+los lotes y limita el rendimiento, pero evita la carrera entre comprobacion
+y borrado sin transacciones distribuidas. Una FK RESTRICT es respaldo adicional.
+Cada lote de borrado es atomico; su intencion se confirma antes, por separado,
+para que un fallo deje trabajo pendiente recuperable. Las reservas no caducan.
+
+### Borrado habilitado
+
+El borrado viene habilitado (`TECHNOLOGY_CLEANUP_ENABLED=true`): una
+tecnologia sin reservas se considera sin uso y se elimina. Por eso es
+requisito (HU-6A) que toda capacidad, incluidas las existentes, tenga su
+reserva antes de que ms-capacidad llame `POST /tecnologias/eliminaciones`;
+este servicio no puede detectar capacidades sin reserva. Si no se garantiza,
+poner `TECHNOLOGY_CLEANUP_ENABLED=false` (los borrados quedan `PENDIENTE`)
+hasta registrar sus reservas. Fuera de local/dev aplicar manualmente
+`schema.sql` y `technology-coordination.sql`.
+
+Nunca compartir tablas ni crear FKs entre las bases de los micros. No modificar
+asociaciones directamente ni reutilizar IDs de capacidades/tecnologias.
+HU-6A conserva la responsabilidad de comprobar referencias desde bootcamps:
+esta entrega no expone un endpoint para eliminar capacidades sin esa proteccion.
+
+Las pruebas opcionales `TechnologyCoordinationIntegrationTest` usan las mismas
+variables `TECHNOLOGY_MYSQL_INTEGRATION_TEST`, `TECHNOLOGY_TEST_DB_URL`,
+`TECHNOLOGY_TEST_DB_USERNAME` y `TECHNOLOGY_TEST_DB_PASSWORD` descritas arriba.
+Requieren un esquema desechable y permisos DDL (crean tablas y triggers).
 
 ## Cobertura de pruebas
 

@@ -5,13 +5,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest(classes = ResilientApiApplication.class, properties = {
+@SpringBootTest(classes = TecnologiaApiApplication.class, properties = {
 		"spring.r2dbc.url=r2dbc:mysql://localhost:3306/technology_test",
 		"spring.r2dbc.username=test",
 		"spring.r2dbc.password=test",
 		"spring.sql.init.mode=never"
 })
-class ResilientApiApplicationTests {
+class TecnologiaApiApplicationTests {
 
 	@Autowired
 	private TechnologyServicePort technologyServicePort;

@@ -4,6 +4,7 @@ import com.example.resilient_api.domain.enums.TechnicalMessage;
 import com.example.resilient_api.infrastructure.entrypoints.config.RouteAuthorizationConfig;
 import com.example.resilient_api.domain.exceptions.BusinessException;
 import com.example.resilient_api.domain.model.Technology;
+import com.example.resilient_api.domain.spi.TechnologyCoordinationPort;
 import com.example.resilient_api.domain.spi.TechnologyPersistencePort;
 import com.example.resilient_api.domain.usecase.TechnologyUseCase;
 import com.example.resilient_api.infrastructure.entrypoints.handler.TechnologyHandler;
@@ -30,10 +31,12 @@ class TechnologyRouterTest {
     private final TechnologyPersistencePort persistence = mock(TechnologyPersistencePort.class);
     private final WebTestClient client = WebTestClient.bindToServer(new HttpHandlerConnector(
             WebHttpHandlerBuilder.webHandler(RouterFunctions.toWebHandler(
-                            new TechnologyRouter().technologyRoutes(new TechnologyHandler(new TechnologyUseCase(persistence),
+                            new TechnologyRouter().technologyRoutes(new TechnologyHandler(
+                                    new TechnologyUseCase(persistence, mock(TechnologyCoordinationPort.class)),
                                     Mappers.getMapper(TechnologyMapper.class)))))
                     .filter(new RoleAuthorizationWebFilter(new ObjectMapper(),
-                            java.util.List.of(new RouteAuthorizationConfig().technologyRegistrationRule())))
+                            java.util.List.of(new RouteAuthorizationConfig().technologyRegistrationRule(),
+                                    new RouteAuthorizationConfig().technologyLookupRule())))
                     .exceptionHandler(new GlobalErrorHandler(new ObjectMapper(), new ErrorResponseTranslator()))
                     .build())).build();
 
@@ -99,18 +102,18 @@ class TechnologyRouterTest {
     @Test
     void getsExistingTechnologyById() {
         when(persistence.findById(1L))
-                .thenReturn(Mono.just(new Technology(1L, "Java", "Lenguaje")));
+                .thenReturn(Mono.just(new Technology(1L, "Java", "Lenguaje de programación")));
 
-        client.get().uri("/tecnologias/1").exchange().expectStatus().isOk()
+        client.get().uri("/tecnologias/1").header("X-Role", "ADMIN").exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.id").isEqualTo(1)
                 .jsonPath("$.nombre").isEqualTo("Java")
-                .jsonPath("$.descripcion").isEqualTo("Lenguaje");
+                .jsonPath("$.descripcion").isEqualTo("Lenguaje de programación");
     }
 
     @Test
     void rejectsInvalidIdsBeforePersistence() {
         for (String id : new String[]{"abc", "0", "-1", "9223372036854775808"}) {
-            client.get().uri("/tecnologias/{id}", id).exchange().expectStatus().isBadRequest()
+            client.get().uri("/tecnologias/{id}", id).header("X-Role", "ADMIN").exchange().expectStatus().isBadRequest()
                     .expectBody().jsonPath("$.message")
                     .isEqualTo(TechnicalMessage.INVALID_TECHNOLOGY_ID.getMessage());
         }
@@ -121,21 +124,37 @@ class TechnologyRouterTest {
     void doesNotTreatPersistenceNumberFormatErrorsAsInvalidIds() {
         when(persistence.findById(2L)).thenReturn(Mono.error(new NumberFormatException("internal")));
 
-        client.get().uri("/tecnologias/2").exchange().expectStatus().is5xxServerError()
+        client.get().uri("/tecnologias/2").header("X-Role", "ADMIN").exchange().expectStatus().is5xxServerError()
                 .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.INTERNAL_ERROR.getMessage());
     }
 
     @Test
     void returnsNotFoundAndHidesInternalErrors() {
         when(persistence.findById(99L)).thenReturn(Mono.empty());
-        client.get().uri("/tecnologias/99").exchange().expectStatus().isNotFound()
+        client.get().uri("/tecnologias/99").header("X-Role", "ADMIN").exchange().expectStatus().isNotFound()
                 .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.TECHNOLOGY_NOT_FOUND.getMessage());
 
         reset(persistence);
         when(persistence.findById(2L)).thenReturn(Mono.error(new RuntimeException("database password")));
-        client.get().uri("/tecnologias/2").exchange().expectStatus().is5xxServerError()
+        client.get().uri("/tecnologias/2").header("X-Role", "ADMIN").exchange().expectStatus().is5xxServerError()
                 .expectBody().jsonPath("$.message").isEqualTo(TechnicalMessage.INTERNAL_ERROR.getMessage())
                 .jsonPath("$").value(body -> assertFalse(body.toString().contains("database password")));
+    }
+
+    @Test
+    void requiresAnUnambiguousAdminRoleForLookup() {
+        client.get().uri("/tecnologias/1").exchange().expectStatus().isForbidden()
+                .expectBody().jsonPath("$.message")
+                .isEqualTo(TechnicalMessage.ADMIN_ROLE_REQUIRED_FOR_LOOKUP.getMessage());
+        for (String role : new String[]{"", "PERSONA", "admin", "ADMIN,PERSONA"}) {
+            client.get().uri("/tecnologias/1").header("X-Role", role)
+                    .exchange().expectStatus().isForbidden();
+        }
+        client.get().uri("/tecnologias/1").header("X-Role", "ADMIN", "PERSONA")
+                .exchange().expectStatus().isForbidden();
+        client.get().uri("/tecnologias/1;ignored=value").exchange().expectStatus().isForbidden();
+        client.get().uri(java.net.URI.create("/%74ecnologias/1")).exchange().expectStatus().isForbidden();
+        verifyNoInteractions(persistence);
     }
 
     @Test

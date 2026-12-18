@@ -14,7 +14,9 @@ import java.util.Map;
 public class ErrorResponseTranslator {
     private static final Map<TechnicalMessage, HttpStatus> BUSINESS_STATUSES = Map.of(
             TechnicalMessage.TECHNOLOGY_ALREADY_EXISTS, HttpStatus.CONFLICT,
-            TechnicalMessage.TECHNOLOGY_NOT_FOUND, HttpStatus.NOT_FOUND
+            TechnicalMessage.TECHNOLOGY_NOT_FOUND, HttpStatus.NOT_FOUND,
+            TechnicalMessage.TECHNOLOGY_OPERATION_CONFLICT, HttpStatus.CONFLICT,
+            TechnicalMessage.TECHNOLOGY_COORDINATION_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE
     );
 
     public ErrorResponse translate(Throwable exception) {

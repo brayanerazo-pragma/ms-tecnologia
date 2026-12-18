@@ -4,14 +4,19 @@ import com.example.resilient_api.domain.api.TechnologyServicePort;
 import com.example.resilient_api.domain.enums.TechnicalMessage;
 import com.example.resilient_api.domain.exceptions.BusinessException;
 import com.example.resilient_api.domain.model.Technology;
+import com.example.resilient_api.domain.model.TechnologyBatch;
+import com.example.resilient_api.domain.model.TechnologyDeletion;
+import com.example.resilient_api.domain.spi.TechnologyCoordinationPort;
 import com.example.resilient_api.domain.spi.TechnologyPersistencePort;
 import reactor.core.publisher.Mono;
 
 public class TechnologyUseCase implements TechnologyServicePort {
     private final TechnologyPersistencePort persistence;
+    private final TechnologyCoordinationPort coordination;
 
-    public TechnologyUseCase(TechnologyPersistencePort persistence) {
+    public TechnologyUseCase(TechnologyPersistencePort persistence, TechnologyCoordinationPort coordination) {
         this.persistence = persistence;
+        this.coordination = coordination;
     }
 
     @Override
@@ -35,5 +40,20 @@ public class TechnologyUseCase implements TechnologyServicePort {
                 .switchIfEmpty(Mono.error(new BusinessException(TechnicalMessage.INVALID_TECHNOLOGY_ID)))
                 .flatMap(persistence::findById)
                 .switchIfEmpty(Mono.error(new BusinessException(TechnicalMessage.TECHNOLOGY_NOT_FOUND)));
+    }
+
+    @Override
+    public Mono<Void> reserveReferences(TechnologyBatch batch) {
+        return Mono.defer(() -> coordination.reserve(batch));
+    }
+
+    @Override
+    public Mono<Void> releaseReferences(TechnologyBatch batch) {
+        return Mono.defer(() -> coordination.release(batch));
+    }
+
+    @Override
+    public Mono<TechnologyDeletion> deleteUnreferenced(TechnologyBatch batch) {
+        return Mono.defer(() -> coordination.delete(batch));
     }
 }

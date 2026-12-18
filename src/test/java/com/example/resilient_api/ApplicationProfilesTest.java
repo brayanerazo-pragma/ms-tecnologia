@@ -25,4 +25,17 @@ class ApplicationProfilesTest {
         contextRunner.run(context -> assertThat(context.getEnvironment().getProperty("spring.sql.init.mode"))
                 .isEqualTo("never"));
     }
+
+    @Test
+    void configuresDefaultHttpPort() {
+        contextRunner.run(context -> assertThat(context.getEnvironment().getProperty("server.port"))
+                .isEqualTo("8081"));
+    }
+
+    @Test
+    void allowsOverridingHttpPort() {
+        contextRunner.withPropertyValues("SERVER_PORT=8090")
+                .run(context -> assertThat(context.getEnvironment().getProperty("server.port"))
+                        .isEqualTo("8090"));
+    }
 }
